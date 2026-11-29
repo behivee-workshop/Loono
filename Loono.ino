@@ -472,6 +472,9 @@ void updateLeds() {
   if (changed) pixels.show();
 }
 
+// Size-2 glyph advance, for right-aligning a big line.
+#define CHAR_W2 12
+
 void printStepNum(uint8_t n) {
   if (n < 10) display.print('0');  // always two digits: 01 .. 64
   display.print(n);
@@ -495,31 +498,43 @@ void updateDisplay(uint32_t now) {
 
   display.clearDisplay();
 
-  display.setTextSize(1);
-  if (chans[active].sequencer) {  // in standard the big line already says it
-    display.setCursor(0, 0);
-    display.print("CH");
-    display.print(active + 1);
-    display.print(" L");
-    display.print(patLen);
-  }
-
-  display.setCursor(SCREEN_WIDTH - 46, 0);
-  display.print(bpm);
-  display.print(" BPM");
-
   // Mode is read off the LED colors, so the screen carries transport + step.
-  display.setTextSize(2);
-  display.setCursor(0, 20);
-  if (editing) {
-    display.print("Edit ");
-    printStepNum(editCursor + 1);
-  } else if (chans[active].sequencer) {
-    display.print(playing ? "Play. " : "Stop. ");
-    printStepNum(playStep + 1);
+  // The running sequencer gets the whole screen to itself: length and BPM in
+  // big type, nothing else, because it's read from across the room.
+  if (chans[active].sequencer && !editing) {
+    display.setTextSize(2);
+    display.setCursor(0, 24);
+    display.print(patLen);
+    display.print(".S");
+    uint8_t chars = (bpm >= 100) ? 5 : 4;  // "B." + 2 or 3 digits
+    display.setCursor(SCREEN_WIDTH - chars * CHAR_W2, 24);
+    display.print("B.");
+    display.print(bpm);
   } else {
-    display.print("Loono ");  // standard mode home screen: device + channel
-    printStepNum(active + 1);
+    display.setTextSize(1);
+    if (editing) {  // in standard the big line already says the channel
+      display.setCursor(0, 0);
+      display.print("CH");
+      display.print(active + 1);
+      display.print(" L");
+      display.print(patLen);
+    }
+    display.setCursor(SCREEN_WIDTH - 46, 0);
+    display.print(bpm);
+    display.print(" BPM");
+
+    display.setTextSize(2);
+    if (editing) {
+      display.setCursor(0, 20);
+      display.print("Edit ");
+      printStepNum(editCursor + 1);
+    } else {
+      display.setCursor(0, 14);
+      display.print(playing ? "Play" : "Stop");
+      display.setCursor(0, 34);
+      display.print("Loono ");  // standard mode home screen: device + channel
+      printStepNum(active + 1);
+    }
   }
 
   if (toastMsg) {
@@ -722,7 +737,7 @@ void setup() {
 
   primePot(bpmPot);
   primePot(lenPot);
-  bpm = map(bpmPot.lastFiltered, 0, 1023, BPM_MIN, BPM_MAX);
+  bpm = potMap(bpmPot.lastFiltered, BPM_MIN, BPM_MAX);
   // Length boots at its default instead of the knob, so a pot left at 3 or 57
   // doesn't decide the pattern; the first turn of A1 takes it over.
   displayDirty = true;

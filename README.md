@@ -38,7 +38,7 @@ Remapping happens per message, using whichever channel is active right then — 
 | Inactive, sequencer | Dim violet |
 | Inactive, standard | Off |
 
-Colour carries the mode, so the OLED doesn't repeat it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. The big line reads `Loono 01` in standard mode (device + active channel), and `Play. 05` / `Stop. 01` / `Edit 03` once the channel has a lane, with held note names beneath while a chord is being built. BPM sits top-right throughout; in sequencer and edit mode the top-left reads `CH1 L32` — active channel and current pattern length.
+Colour carries the mode, so the OLED doesn't repeat it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. Standard mode stacks two big lines — `Play` or `Stop` (the transport is global, so it reads true from here) over `Loono 01` (device + active channel) — with BPM small in the top-right. Sequencer mode hands the whole screen to one big line, `32.S` left for the pattern length and `B.100` right for the tempo, so it reads from across the room. Edit mode keeps the detail view: `Edit 03` big, `CH1 L32` and BPM small along the top, and held or stored note names beneath.
 
 ## Button map by mode
 
