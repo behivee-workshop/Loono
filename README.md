@@ -38,7 +38,7 @@ Remapping happens per message, using whichever channel is active right then — 
 | Inactive, sequencer | Dim violet |
 | Inactive, standard | Off |
 
-Colour carries the mode, so the OLED doesn't repeat it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. The big line reads `Loono 01` in standard mode (device + active channel), and `Play. 05` / `Pause 05` / `Edit 03` once the channel has a lane, with held note names beneath while a chord is being built. BPM sits top-right throughout; in sequencer and edit mode the top-left reads `CH1 L32` — active channel and current pattern length.
+Colour carries the mode, so the OLED doesn't repeat it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. The big line reads `Loono 01` in standard mode (device + active channel), and `Play. 05` / `Stop. 01` / `Edit 03` once the channel has a lane, with held note names beneath while a chord is being built. BPM sits top-right throughout; in sequencer and edit mode the top-left reads `CH1 L32` — active channel and current pattern length.
 
 ## Button map by mode
 
@@ -54,9 +54,9 @@ Active channel has no lane; Keylab notes pass straight through on its MIDI chann
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Pause | — | — | — |
+| Play / Stop | — | — | — |
 
-Pressing the already-active channel button toggles it into sequencer mode instead of selecting it. Play/Pause is global — it stays live in every mode so lanes can be started and stopped without leaving the channel you're playing on.
+Pressing the already-active channel button toggles it into sequencer mode instead of selecting it. Play/Stop is global — it stays live in every mode so lanes can be started and stopped without leaving the channel you're playing on.
 
 ### Sequencer (not editing)
 
@@ -68,9 +68,9 @@ Channel owns a lane that joins the shared clock; row 1 still picks the active ch
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Pause | Edit (arm) | — | Clear all |
+| Play / Stop | Edit (arm) | — | Clear all |
 
-Clear all is live here too, running or paused — it rests the whole active lane so a bad pattern can be wiped without stopping the clock, with the same one-second `All cleared` confirmation. Play/Pause starts or stops one shared clock for every sequencer-mode channel at once (never per-channel) — step 1 fires for all of them together, then step 2, and so on. Pause holds position; the next Play resumes from that step rather than restarting at 1. Each step is a **chord** (up to 4 notes), a **rest** (silence), or a **tie** (holds whatever the last chord was).
+Clear all is live here too, running or stopped — it rests the whole active lane so a bad pattern can be wiped without stopping the clock, with the same one-second `All cleared` confirmation. Play/Stop starts or stops one shared clock for every sequencer-mode channel at once (never per-channel) — step 1 fires for all of them together, then step 2, and so on. Stop resets the position to step 1, so the next Play always starts from the top of the pattern. Each step is a **chord** (up to 4 notes), a **rest** (silence), or a **tie** (holds whatever the last chord was).
 
 ### Pattern length
 

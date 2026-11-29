@@ -170,6 +170,7 @@ void setActive(uint8_t c) {
 
 void stopClock() {
   playing = false;
+  playStep = 0;  // stop, not pause: the next Play starts from step 1
   for (uint8_t c = 0; c < NUM_CH; c++) stopSounding(c);
   displayDirty = true;
 }
@@ -502,7 +503,7 @@ void updateDisplay(uint32_t now) {
     display.print("Edit ");
     printStepNum(editCursor + 1);
   } else if (chans[active].sequencer) {
-    display.print(playing ? "Play. " : "Pause ");
+    display.print(playing ? "Play. " : "Stop. ");
     printStepNum(playStep + 1);
   } else {
     display.print("Loono ");  // standard mode home screen: device + channel
@@ -654,6 +655,10 @@ void selftest() {
   stCheck("step past old length survives", chans[0].steps[20].count, 1);
   stCheck("its note survives", chans[0].steps[20].notes[0], 72);
   patLen = 16;
+
+  playStep = 7;
+  stopClock();
+  stCheck("stop rewinds to step 1", playStep, 0);
 
   editing = false;
   clearChannel(0);
