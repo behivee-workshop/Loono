@@ -27,7 +27,7 @@ Remapping happens per message, using whichever channel is active right then — 
 | `A1` | Length pot | 1–64 steps, global across all four lanes, live while playing; length boots at 16 until the knob is first turned |
 | `RX` / `D0` | MIDI in | Opto-isolated DIN in from the Keylab, 31250 baud |
 | `TX` / `D1` | MIDI out | DIN out, daisy-chains to the synths |
-| `SDA` / `SCL` | OLED | 128×64 SSD1306, I2C — shows BPM, channel + length (`CH1 L32`) or transport + step (`Loono 01` / `Play. 05`), and note names while editing |
+| `SDA` / `SCL` | OLED | 128×64 SSD1306, I2C — three rows: step/length and BPM (`5/16` … `100`), transport or mode + channel (`Play 01`), and the step contents while editing |
 | `D11` | NeoPixel ×4 | One LED per channel, mirrors active/mode state |
 
 | LED state | Appearance |
