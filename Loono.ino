@@ -759,6 +759,10 @@ void setup() {
   Wire.setClock(400000);
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
+  // GFX wraps on the full 12px cell, not the 10px glyph, so a right-aligned
+  // run would bounce its last character onto the next line. Nothing drawn
+  // here relies on wrapping.
+  display.setTextWrap(false);
   display.setTextSize(3);
   int16_t bx, by;
   uint16_t bw, bh;
