@@ -487,36 +487,32 @@ void updateLeds() {
   if (changed) pixels.show();
 }
 
-// Size-2 glyph advance, for right-aligning and fitting a big line.
+// Size-2 glyph advance. The glyph itself is 10px of that cell, so a
+// right-aligned run gets 2px back or its last column falls off the panel.
 #define CHAR_W2 12
-#define BIG_COLS (SCREEN_WIDTH / CHAR_W2)  // 10 characters per big line
-#define CHAR_W1 6  // size-1 glyph advance
-#define CHAR_H1 8  // size-1 height, the drop that lands small text on the big baseline
+#define CHAR_PAD2 2
+// The three rows of a 64px panel: two size-2 lines and a size-1 line.
+#define ROW1_Y 0
+#define ROW2_Y 24
+#define ROW3_Y 48
 
-// Channel and length ids are always two digits: 01 .. 64.
+// Channel ids are always two digits: 01 .. 12.
 void printNum2(uint8_t n) {
   if (n < 10) display.print('0');
   display.print(n);
 }
 
-// Pattern length left, tempo right. Heads both lane screens. The numbers
-// carry the line, so the "s" and "b" labels stay small and sit on the big
-// baseline (size 1 is 8px against size 2's 16).
-void drawSeqLine(uint8_t y) {
-  uint8_t lenDigits = (patLen >= 10) ? 2 : 1;
+// Position and length left, tempo hard right. Heads both lane screens.
+void drawSeqLine(uint8_t step) {
   display.setTextSize(2);
-  display.setCursor(0, y);
+  display.setCursor(0, ROW1_Y);
+  display.print(step);
+  display.print('/');
   display.print(patLen);
-  display.setTextSize(1);
-  display.setCursor(lenDigits * CHAR_W2, y + CHAR_H1);
-  display.print(".s");
+  display.print(".st");
 
-  uint8_t bpmDigits = (bpm >= 100) ? 3 : 2;
-  uint16_t x = SCREEN_WIDTH - bpmDigits * CHAR_W2 - 2 * CHAR_W1;
-  display.setCursor(x, y + CHAR_H1);
-  display.print("b.");
-  display.setTextSize(2);
-  display.setCursor(x + 2 * CHAR_W1, y);
+  uint8_t digits = (bpm >= 100) ? 3 : 2;
+  display.setCursor(SCREEN_WIDTH - digits * CHAR_W2 + CHAR_PAD2, ROW1_Y);
   display.print(bpm);
 }
 
@@ -525,41 +521,27 @@ void printNoteName(uint8_t note) {
   display.print((int)(note / 12) - 1);
 }
 
-// Characters printNoteName will emit: letter, optional sharp, signed octave.
-uint8_t noteNameCols(uint8_t note) {
-  uint8_t w = (NOTE_NAMES[note % 12][1] == '\0') ? 1 : 2;
-  int8_t oct = (int8_t)(note / 12) - 1;
-  return w + ((oct < 0) ? 2 : 1);
-}
+// Row 3 in edit mode: held keys while a chord is being built, otherwise what
+// the step already holds.
+void drawStepLine() {
+  display.setTextSize(1);
+  display.setCursor(0, ROW3_Y);
 
-// The step contents line: held keys while a chord is being built, otherwise
-// what the step already holds. A four-note chord can outrun 10 big columns,
-// so it drops to small type rather than clipping notes off the edge.
-void drawStepLine(uint8_t y) {
   uint8_t count = recCount;
   const uint8_t *notes = recNotes;
-  Step &st = chans[active].steps[editCursor];
   if (!count) {
+    Step &st = chans[active].steps[editCursor];
     if (st.type == STEP_TIE) {
-      display.setTextSize(2);
-      display.setCursor(0, y);
       display.print("Tie");
       return;
     }
     if (st.type != STEP_CHORD || !st.count) {
-      display.setTextSize(2);
-      display.setCursor(0, y);
       display.print("-");  // rest
       return;
     }
     count = st.count;
     notes = st.notes;
   }
-
-  uint8_t cols = count - 1;  // spaces between names
-  for (uint8_t i = 0; i < count; i++) cols += noteNameCols(notes[i]);
-  display.setTextSize(cols > BIG_COLS ? 1 : 2);
-  display.setCursor(0, y);
   for (uint8_t i = 0; i < count; i++) {
     if (i) display.print(" ");
     printNoteName(notes[i]);
@@ -579,33 +561,30 @@ void updateDisplay(uint32_t now) {
 
   display.clearDisplay();
 
-  // Mode is read off the LED colors, so the screen never names it. Three
-  // big rows on a 64px panel: 0, 24, 48.
+  // Mode is read off the LED colors, so the screen never names it.
+  display.setTextSize(2);
   if (editing) {
-    drawSeqLine(0);
-    display.setTextSize(1);
-    display.setCursor(0, 24);
+    drawSeqLine(editCursor + 1);
+    display.setCursor(0, ROW2_Y);
     display.print("Edit ");
     printNum2(active + 1);
-    if (!toastMsg) drawStepLine(48);
+    if (!toastMsg) drawStepLine();
   } else if (chans[active].sequencer) {
-    drawSeqLine(0);
-    display.setTextSize(2);
-    display.setCursor(0, 24);
+    drawSeqLine(playStep + 1);
+    display.setCursor(0, ROW2_Y);
     display.print(playing ? "Play " : "Stop ");
     printNum2(active + 1);
   } else {
-    display.setTextSize(2);
-    display.setCursor(0, 14);
-    display.print("Play");  // fixed label, not the transport: standard mode
-    display.setCursor(0, 36);
-    display.print("Loono ");
+    display.setCursor(0, ROW1_Y);
+    display.print("Loono");
+    display.setCursor(0, ROW2_Y);
+    display.print("Chan ");
     printNum2(active + 1);
   }
 
   if (toastMsg) {
     display.setTextSize(1);
-    display.setCursor(0, 50);
+    display.setCursor(0, ROW3_Y);
     display.print(toastMsg);
   }
 
@@ -743,10 +722,6 @@ void selftest() {
   writeStep(STEP_REST);
   stCheck("earlier step stays in edit", editing, 1);
   editing = false;
-
-  stCheck("note cols C5", noteNameCols(72), 2);
-  stCheck("note cols C#4", noteNameCols(61), 3);
-  stCheck("note cols C#-1", noteNameCols(1), 4);
 
   playStep = 7;
   stopClock();
