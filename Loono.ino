@@ -475,6 +475,8 @@ void updateLeds() {
 // Size-2 glyph advance, for right-aligning and fitting a big line.
 #define CHAR_W2 12
 #define BIG_COLS (SCREEN_WIDTH / CHAR_W2)  // 10 characters per big line
+#define CHAR_W1 6  // size-1 glyph advance
+#define CHAR_H1 8  // size-1 height, the drop that lands small text on the big baseline
 
 // Channel and length ids are always two digits: 01 .. 64.
 void printNum2(uint8_t n) {
@@ -482,15 +484,24 @@ void printNum2(uint8_t n) {
   display.print(n);
 }
 
-// Pattern length left, tempo right. Heads both lane screens.
+// Pattern length left, tempo right. Heads both lane screens. The numbers
+// carry the line, so the "s" and "b" labels stay small and sit on the big
+// baseline (size 1 is 8px against size 2's 16).
 void drawSeqLine(uint8_t y) {
+  uint8_t lenDigits = (patLen >= 10) ? 2 : 1;
   display.setTextSize(2);
   display.setCursor(0, y);
   display.print(patLen);
-  display.print(".S");
-  uint8_t chars = (bpm >= 100) ? 5 : 4;  // "B." + 2 or 3 digits
-  display.setCursor(SCREEN_WIDTH - chars * CHAR_W2, y);
-  display.print("B.");
+  display.setTextSize(1);
+  display.setCursor(lenDigits * CHAR_W2, y + CHAR_H1);
+  display.print(".s");
+
+  uint8_t bpmDigits = (bpm >= 100) ? 3 : 2;
+  uint16_t x = SCREEN_WIDTH - bpmDigits * CHAR_W2 - 2 * CHAR_W1;
+  display.setCursor(x, y + CHAR_H1);
+  display.print("b.");
+  display.setTextSize(2);
+  display.setCursor(x + 2 * CHAR_W1, y);
   display.print(bpm);
 }
 
