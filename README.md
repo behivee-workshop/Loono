@@ -1,10 +1,12 @@
-# Loono — board & sequencer spec
+# Loono
 
-Planning reference for the pin map and panel behavior. This is the agreed basis for the firmware; update it here first if any of it changes.
+A MIDI channel router and four-lane step sequencer on an Arduino Uno R4 Minima. One Keylab goes in, four synths come out, and each of the four channels is either played live or runs a 64-step pattern you record from the same keyboard.
 
-## Signal path
+This README is the contract: the firmware in `Loono.ino` follows it, so behavior gets settled here first and implemented second.
 
-Keylab notes enter on the opto-isolated MIDI in. Loono rewrites only note on/off to the active channel; everything else (CC, pitch bend, clock) passes through untouched and continues down the DIN chain to the synths.
+## What it is
+
+Notes from the keyboard enter on the opto-isolated MIDI in, get rewritten to the active channel, and leave on MIDI out down the DIN chain to the synths. Everything that isn't a note — CC, pitch bend, program change, aftertouch, clock — passes through on its own channel, untouched.
 
 ```mermaid
 flowchart LR
@@ -16,37 +18,29 @@ flowchart LR
     LOONO -.-> OUT[OLED + NeoPixel ×4]
 ```
 
-Remapping happens per message, using whichever channel is active right then — so holding a key while switching channels sends that note's note-off on the new channel instead of the one it started on, letting the held note sustain independently on the channel you left. This quirk is kept deliberately; to stop it leaving a stuck note behind, switching *into* a channel still in standard mode sends an All Notes Off on it first, so anything stuck there from an earlier switch clears automatically instead of needing that same key pressed and released again. Switching into a sequencer-mode channel skips this, so it never cuts a note the lane is legitimately sustaining through a tie.
+Each of the four channels sits in one of three modes:
 
-## Pin map
-
-| Pin | Function | Notes |
+| Mode | The channel | LED |
 |---|---|---|
-| `D2`–`D9` | Panel buttons | Function depends on mode — see Button map below |
-| `A0` | Tempo pot | 60–160 BPM, live while playing |
-| `A1` | Length pot | 1–64 steps, global across all four lanes, live while playing; length boots at 16 until the knob is first turned |
-| `RX` / `D0` | MIDI in | Opto-isolated DIN in from the Keylab, 31250 baud |
-| `TX` / `D1` | MIDI out | DIN out, daisy-chains to the synths |
-| `SDA` / `SCL` | OLED | 128×64 SSD1306, I2C — three rows: step/length and BPM (`5/16` … `100`), transport or mode + channel (`Play 01`), and the step contents while editing |
-| `D11` | NeoPixel ×4 | One LED per channel, mirrors active/mode state |
+| **Standard** | passes Keylab notes straight through on its MIDI channel | green when active, off when not |
+| **Sequencer** | plays its own recorded lane on the shared clock; live keys don't pass through | violet when active, dim violet when not |
+| **Edit** | a sub-mode of sequencer: keys sound *and* record into the lane | orange |
 
-| LED state | Appearance |
-|---|---|
-| Active, standard | Green |
-| Active, sequencer | Violet |
-| Active, sequencer, edit mode | Orange |
-| Inactive, sequencer | Dim violet |
-| Inactive, standard | Off |
+A channel is sequenced or played, never both. Colour carries the mode, so the screen never names it.
 
-Colour carries the mode, so the OLED never names it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. Every screen is the same three rows — two in big type, a small one at the bottom. Standard reads `Loono` over `Chan 01`. Sequencer mode heads the screen with position, length and tempo — `5/16` left, BPM hard right — then `Play 01` / `Stop 01` beneath. Edit mode keeps that same first line (position is the cursor there), `Edit 01` below it, and the step contents on the small bottom row: `-` for a rest, `Tie` for a tie, or the note names. Toasts take that bottom row too.
+Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**.
 
-## Button map by mode
+Remapping happens per message, using whichever channel is active at that moment. Hold a key, switch channels, and the note-off lands on the new channel — so the held note sustains by itself on the channel you left. That quirk is deliberate. To stop it stranding a note, switching *into* a standard-mode channel sends All Notes Off on it first; switching into a sequencer channel skips that, so it never cuts a tie the lane is legitimately holding.
 
-Physical layout: `D2`–`D5` are the top row, `D6`–`D9` the bottom row. Three modes, edit reachable only from sequencer: **standard → sequencer → edit**.
+Patterns are session-only. Nothing is saved; power-off loses the lanes.
+
+## How to use it
+
+Power up and you get a two-second `Loono` splash, then channel 1 active, all four channels in standard, clock stopped — straight passthrough until you opt into sequencing.
+
+Buttons are two rows of four: `D2`–`D5` on top, `D6`–`D9` beneath.
 
 ### Standard
-
-Active channel has no lane; Keylab notes pass straight through on its MIDI channel.
 
 | D2 | D3 | D4 | D5 |
 |---|---|---|---|
@@ -56,11 +50,9 @@ Active channel has no lane; Keylab notes pass straight through on its MIDI chann
 |---|---|---|---|
 | Play / Stop | — | — | — |
 
-Pressing the already-active channel button toggles it into sequencer mode instead of selecting it. Play/Stop is global — it stays live in every mode so lanes can be started and stopped without leaving the channel you're playing on.
+Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's how a lane is created. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
 
-### Sequencer (not editing)
-
-Channel owns a lane that joins the shared clock; row 1 still picks the active channel. A channel is either sequenced or played live, never both — while in sequencer mode its notes come only from its lane, and Keylab keys do not pass through on it. The exception is edit mode, where keys sound so you can hear what you're recording.
+### Sequencer
 
 | D2 | D3 | D4 | D5 |
 |---|---|---|---|
@@ -70,28 +62,11 @@ Channel owns a lane that joins the shared clock; row 1 still picks the active ch
 |---|---|---|---|
 | Play / Stop | Edit (arm) | — | Clear all |
 
-Clear all is live here too, running or stopped — it rests the whole active lane so a bad pattern can be wiped without stopping the clock, with the same one-second `All cleared` confirmation. Play/Stop starts or stops one shared clock for every sequencer-mode channel at once (never per-channel) — step 1 fires for all of them together, then step 2, and so on. Stop resets the position to step 1, so the next Play always starts from the top of the pattern. Each step is a **chord** (up to 4 notes), a **rest** (silence), or a **tie** (holds whatever the last chord was).
+Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests all 64 stored steps of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 
-### Pattern length
+### Edit
 
-Every lane always stores **64 steps**. The `A1` pot picks how many of them play, 1–64, and that length is global — one value for all four lanes, like the clock. It is live in every mode, mid-playback included, so the loop can be squeezed to an 8-step stutter and opened back out while the clock runs. Length boots at **16** rather than reading the knob, so a pot left at some odd position doesn't decide the pattern. Takeover needs the knob *turned* — 24 ADC counts, about 1.5 steps, away from where it sat at power-on — so ADC noise can't quietly reassign the length. Once turned it tracks the knob absolutely from then on.
-
-Shortening never erases. Record 32 steps, turn the length down to 16 and you hear steps 1–16; turn it back to 32 and steps 17–32 play again exactly as recorded. A length cut mid-playback takes effect at the next step boundary, so the chord already ringing finishes its gate. The length also bounds editing: at 16 the cursor moves over steps 1–16, at 12 over steps 1–12 — set the length you want before recording into it. `Clear all` ignores the window and rests all 64 stored steps.
-
-A step is one 8th note: `60000 / BPM / 2` ms — 500 ms at 60 BPM down to 188 ms at 160 BPM. Chord gate length is tempo-dependent, since one fixed ratio doesn't suit both ends of the range:
-
-| Tempo | Gate | Why |
-|---|---|---|
-| Under 120 BPM | 70% of the step | Long steps get space between notes instead of smearing into each other |
-| 120 BPM and up | 90% of the step | Short steps stay audible, with just enough gap for repeated chords to retrigger |
-
-Both percentages are tuning constants — adjust by ear on the real synths.
-
-Each recorded note keeps the velocity it was played at. A tie on step 1 has nothing before it to sustain, so it plays as a rest. Toggling a channel back to standard cuts any note its lane is sounding immediately, so nothing is left stranded without a lane to end it.
-
-### Edit (sub-mode of sequencer)
-
-Row 1 switches to step editing; row 2 keeps exit and the clear actions (clear all sits on the same button as in sequencer mode). Entering edit always stops the clock and resets the cursor to step 1; writing the last step leaves edit mode on its own.
+Arming edit stops the clock and puts the cursor on step 1.
 
 | D2 | D3 | D4 | D5 |
 |---|---|---|---|
@@ -101,21 +76,80 @@ Row 1 switches to step editing; row 2 keeps exit and the clear actions (clear al
 |---|---|---|---|
 | — | Exit edit | Clear step | Clear all |
 
-Hold Keylab keys and release them all to commit that chord to the cursor and advance one step. Writing the last step in the pattern leaves edit mode instead of wrapping to step 1, so a lane filled front to back ends itself; **Prev/Next** still wrap, so the cursor can be walked back round to fix a step. The first 4 notes pressed are recorded; any held beyond that sound but are not stored. **Skip** writes a rest and advances; **Tie** marks sustain-previous and advances; **Prev/Next** move the cursor without writing; **Clear step** rests the current step in place; **Clear all** rests all 64 stored steps of the lane, not just the ones in the current length window. Either clear shows a one-second `Step cleared` / `All cleared` confirmation.
+Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
-Editing is audible, which is what makes the lane reviewable:
+To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing, **Clear step** rests the step in place. Either clear flashes a one-second confirmation.
 
-- Keys you play sound on the channel as you press them, so you hear what you're about to record.
-- **Arriving** on a step — by arrow, or by the auto-advance after a commit, skip or tie — sounds whatever that step already holds. So the arrows walk and audition a prepared lane; stop on a step you don't like and play new keys to replace it.
-- The OLED shows the current step's contents: its note names, `Tie`, or `Skip`. While keys are held it shows the chord being built instead.
+Writing the *last* step of the pattern leaves edit mode on its own, so a lane filled front to back ends itself. Prev/Next still wrap, so you can walk the cursor back round to fix a step.
 
-## Timing constraints
+Editing is audible, which is what makes a lane reviewable:
 
-The previous build was abandoned over MIDI latency, skipped LED beats, and notes landing off-grid. Two rules exist to prevent a repeat:
+- Keys sound on the channel as you press them, so you hear what you're about to record.
+- *Arriving* on a step — by arrow, or by the auto-advance after a commit, skip or tie — sounds whatever that step already holds. Walk the arrows to audition a lane, stop on a step you don't like, play new keys over it.
 
-- **MIDI first, always.** Read and forward MIDI before any display or LED work in the loop, and never block it — no `delay()` outside `setup()`.
-- **Never redraw the full OLED on the step path.** A full 128×64 SSD1306 frame over I2C costs roughly 25 ms; a step at 160 BPM is 188 ms. Redraw only the small rect that changed, and throttle updates independently of the step clock.
+### Tempo and pattern length
 
-## Startup state
+`A0` sets tempo, 60–160 BPM, live while playing. One step is one 8th note — `60000 / BPM / 2` ms, so 500 ms at 60 BPM down to 188 ms at 160.
 
-A two-second `Loono` splash, centred on the screen, then: channel 1 active, all four channels in standard mode, clock stopped — straight passthrough on boot, with sequencing opted into deliberately. Lanes are session-only: patterns are not saved and are lost at power-off.
+How long a chord rings is a percentage of its step, split by tempo because one ratio doesn't suit both ends:
+
+| Tempo | Gate | Why |
+|---|---|---|
+| Under 120 BPM | 70% of the step | Long steps get space between notes instead of smearing together |
+| 120 BPM and up | 90% of the step | Short steps stay audible, with just enough gap for repeated chords to retrigger |
+
+Both are tuning constants — adjust by ear on the real synths.
+
+`A1` sets pattern length. Every lane always stores **64 steps**; the pot picks how many of them play, 1–64, globally for all four lanes. It's live in every mode, mid-playback included, so the loop can be squeezed to an 8-step stutter and opened back out while the clock runs.
+
+Shortening never erases. Record 32 steps, turn the length down to 16 and you hear steps 1–16; open it back to 32 and steps 17–32 play again exactly as recorded. A cut mid-playback takes effect at the next step boundary, so the chord already ringing finishes its gate. Length also bounds editing — at 16 the cursor covers steps 1–16 — so set the length you want before recording into it.
+
+Length boots at **16** rather than reading the knob, so a pot left at some odd position can't decide the pattern. It takes over once *turned*, 24 ADC counts (about 1.5 steps) from where it sat at power-on, and tracks the knob absolutely from then on.
+
+### The screen
+
+Three rows, the top two in big type:
+
+| | Standard | Sequencer | Edit |
+|---|---|---|---|
+| Row 1 | `Loono` | `5/16` · `100` | `5/16` · `100` |
+| Row 2 | `Chan 01` | `Play 01` / `Stop 01` | `Edit 01` |
+| Row 3 | — | — | `-` / `Tie` / note names |
+
+Row 1 on a lane screen is position and length left, tempo hard right — the position is the playhead in sequencer mode and the cursor in edit. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
+
+## Wiring
+
+Arduino Uno R4 Minima.
+
+| Pin | Function | Notes |
+|---|---|---|
+| `D2`–`D5` | Buttons, row 1 | `INPUT_PULLUP`, to GND, 5 ms debounce |
+| `D6`–`D9` | Buttons, row 2 | same |
+| `A0` | Tempo pot | 10k, wiper to `A0`, ends to 5V and GND |
+| `A1` | Length pot | same |
+| `D0` / `RX` | MIDI in | Opto-isolated DIN in from the Keylab, 31250 baud |
+| `D1` / `TX` | MIDI out | DIN out, daisy-chains to the synths |
+| `SDA` / `SCL` | OLED | 128×64 SSD1306, I2C at 400 kHz |
+| `D11` | NeoPixel ×4 | One LED per channel |
+
+Both pots need to be real, low-impedance dividers. A floating analog pin drifts, and on `A1` that drift eventually reads as a deliberate turn and reassigns the pattern length. The first ADC sample after a channel switch is also skewed by ~20 counts on this board, so the firmware throws one read away when priming each pot.
+
+### Firmware
+
+```
+arduino-cli compile --fqbn arduino:renesas_uno:minima .
+arduino-cli upload -p /dev/cu.usbmodemXXXX --fqbn arduino:renesas_uno:minima .
+```
+
+Build with `-DLOONO_SELFTEST` for a version that runs the step, gate, tie, length and pot assertions over USB serial at 9600 baud instead of operating normally. It repeats from `loop()`, so the output can't be missed by opening the port late:
+
+```
+arduino-cli compile --fqbn arduino:renesas_uno:minima \
+  --build-property "compiler.cpp.extra_flags=-DLOONO_SELFTEST" .
+```
+
+Two rules the code is built around, both from a previous build that was abandoned over MIDI latency and notes landing off-grid:
+
+- **MIDI first, always.** MIDI is read and forwarded before any display or LED work in the loop, and never blocked — no `delay()` outside `setup()`.
+- **Never redraw the OLED on the step path.** A full 128×64 frame over I2C costs ~25 ms against a 188 ms step at 160 BPM, so redraws are throttled and skipped near a step boundary.

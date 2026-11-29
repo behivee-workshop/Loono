@@ -1,4 +1,4 @@
-// Loono — MIDI channel router + 4x16 step sequencer
+// Loono — MIDI channel router + 4-lane 64-step sequencer
 // Board: Arduino Uno R4 Minima
 // Behavior spec: see README.md (that doc is the contract, this follows it)
 //
@@ -6,6 +6,7 @@
 //   D2-D5   buttons row 1 (INPUT_PULLUP)
 //   D6-D9   buttons row 2 (INPUT_PULLUP)
 //   A0      tempo pot, 60-160 BPM
+//   A1      pattern length pot, 1-64 steps (global)
 //   D0/RX1  MIDI in (opto circuit, Serial1 @ 31250 baud)
 //   D1/TX1  MIDI out (Serial1 @ 31250 baud)
 //   SDA/SCL OLED 128x64 (SSD1306, I2C)
