@@ -571,7 +571,7 @@ void updateDisplay(uint32_t now) {
   } else {
     display.setTextSize(2);
     display.setCursor(0, 14);
-    display.print(playing ? "Play" : "Stop");
+    display.print("Play");  // fixed label, not the transport: standard mode
     display.setCursor(0, 36);
     display.print("Loono ");
     printNum2(active + 1);

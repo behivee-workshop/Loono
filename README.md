@@ -38,7 +38,7 @@ Remapping happens per message, using whichever channel is active right then — 
 | Inactive, sequencer | Dim violet |
 | Inactive, standard | Off |
 
-Colour carries the mode, so the OLED never names it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. Standard mode reads `Play` (or `Stop`) over `Loono 01` — the transport is global, so it reads true from here. Sequencer mode heads the screen with `32.S` left for the pattern length and `B.100` right for the tempo, then `Play 01` / `Stop 01` beneath it. Edit mode keeps that same first line, with `Edit 01` small below it and the step contents along the bottom: `-` for a rest, `Tie` for a tie, or the note names, which drop to small type when a chord is too wide for the big row.
+Colour carries the mode, so the OLED never names it: the active LED turns orange for as long as the channel is in edit mode, and back to violet on exit. Standard mode reads a fixed `Play` over `Loono 01` — a nameplate, not the transport. Sequencer mode heads the screen with `32.S` left for the pattern length and `B.100` right for the tempo, then `Play 01` / `Stop 01` beneath it. Edit mode keeps that same first line, with `Edit 01` small below it and the step contents along the bottom: `-` for a rest, `Tie` for a tie, or the note names, which drop to small type when a chord is too wide for the big row.
 
 ## Button map by mode
 
