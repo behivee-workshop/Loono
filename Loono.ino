@@ -480,6 +480,18 @@ void printStepNum(uint8_t n) {
   display.print(n);
 }
 
+// Pattern length left, tempo right, in big type. Heads both lane screens.
+void drawSeqLine(uint8_t y) {
+  display.setTextSize(2);
+  display.setCursor(0, y);
+  display.print(patLen);
+  display.print(".S");
+  uint8_t chars = (bpm >= 100) ? 5 : 4;  // "B." + 2 or 3 digits
+  display.setCursor(SCREEN_WIDTH - chars * CHAR_W2, y);
+  display.print("B.");
+  display.print(bpm);
+}
+
 void printNoteName(uint8_t note) {
   display.print(NOTE_NAMES[note % 12]);
   display.print((int)(note / 12) - 1);
@@ -499,42 +511,27 @@ void updateDisplay(uint32_t now) {
   display.clearDisplay();
 
   // Mode is read off the LED colors, so the screen carries transport + step.
-  // The running sequencer gets the whole screen to itself: length and BPM in
-  // big type, nothing else, because it's read from across the room.
-  if (chans[active].sequencer && !editing) {
-    display.setTextSize(2);
-    display.setCursor(0, 24);
-    display.print(patLen);
-    display.print(".S");
-    uint8_t chars = (bpm >= 100) ? 5 : 4;  // "B." + 2 or 3 digits
-    display.setCursor(SCREEN_WIDTH - chars * CHAR_W2, 24);
-    display.print("B.");
-    display.print(bpm);
+  // Both lane modes head the screen with length and BPM in big type, so the
+  // numbers the pots drive stay readable from across the room.
+  if (chans[active].sequencer) {
+    drawSeqLine(editing ? 0 : 24);
+    if (editing) {
+      display.setCursor(0, 24);
+      display.print("Edit ");
+      printStepNum(editCursor + 1);
+    }
   } else {
     display.setTextSize(1);
-    if (editing) {  // in standard the big line already says the channel
-      display.setCursor(0, 0);
-      display.print("CH");
-      display.print(active + 1);
-      display.print(" L");
-      display.print(patLen);
-    }
     display.setCursor(SCREEN_WIDTH - 46, 0);
     display.print(bpm);
     display.print(" BPM");
 
     display.setTextSize(2);
-    if (editing) {
-      display.setCursor(0, 20);
-      display.print("Edit ");
-      printStepNum(editCursor + 1);
-    } else {
-      display.setCursor(0, 14);
-      display.print(playing ? "Play" : "Stop");
-      display.setCursor(0, 34);
-      display.print("Loono ");  // standard mode home screen: device + channel
-      printStepNum(active + 1);
-    }
+    display.setCursor(0, 14);
+    display.print(playing ? "Play" : "Stop");
+    display.setCursor(0, 34);
+    display.print("Loono ");  // standard mode home screen: device + channel
+    printStepNum(active + 1);
   }
 
   if (toastMsg) {
