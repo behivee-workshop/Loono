@@ -91,7 +91,7 @@ Each recorded note keeps the velocity it was played at. A tie on step 1 has noth
 
 ### Edit (sub-mode of sequencer)
 
-Row 1 switches to step editing; row 2 keeps exit and the clear actions (clear all sits on the same button as in sequencer mode). Entering edit always stops the clock and resets the cursor to step 1.
+Row 1 switches to step editing; row 2 keeps exit and the clear actions (clear all sits on the same button as in sequencer mode). Entering edit always stops the clock and resets the cursor to step 1; writing the last step leaves edit mode on its own.
 
 | D2 | D3 | D4 | D5 |
 |---|---|---|---|
@@ -101,7 +101,7 @@ Row 1 switches to step editing; row 2 keeps exit and the clear actions (clear al
 |---|---|---|---|
 | — | Exit edit | Clear step | Clear all |
 
-Hold Keylab keys and release them all to commit that chord to the cursor and advance one step (wraps at the pattern length). The first 4 notes pressed are recorded; any held beyond that sound but are not stored. **Skip** writes a rest and advances; **Tie** marks sustain-previous and advances; **Prev/Next** move the cursor without writing; **Clear step** rests the current step in place; **Clear all** rests all 64 stored steps of the lane, not just the ones in the current length window. Either clear shows a one-second `Step cleared` / `All cleared` confirmation.
+Hold Keylab keys and release them all to commit that chord to the cursor and advance one step. Writing the last step in the pattern leaves edit mode instead of wrapping to step 1, so a lane filled front to back ends itself; **Prev/Next** still wrap, so the cursor can be walked back round to fix a step. The first 4 notes pressed are recorded; any held beyond that sound but are not stored. **Skip** writes a rest and advances; **Tie** marks sustain-previous and advances; **Prev/Next** move the cursor without writing; **Clear step** rests the current step in place; **Clear all** rests all 64 stored steps of the lane, not just the ones in the current length window. Either clear shows a one-second `Step cleared` / `All cleared` confirmation.
 
 Editing is audible, which is what makes the lane reviewable:
 

@@ -273,11 +273,26 @@ void moveCursor(int8_t delta) {
   displayDirty = true;
 }
 
+void exitEdit() {
+  editing = false;
+  recCount = 0;  // abandon a half-held chord rather than carry it out
+  stopSounding(active);
+  displayDirty = true;
+}
+
+// Writing the pattern's last step finishes the lane, so edit mode drops out
+// instead of wrapping to step 1 and overwriting what's already there. The
+// arrows still wrap, so the cursor can be walked back round on purpose.
+void advanceAfterWrite() {
+  if (editCursor + 1 >= patLen) exitEdit();
+  else moveCursor(1);
+}
+
 void writeStep(uint8_t type) {
   Step &s = chans[active].steps[editCursor];
   s.type = type;
   s.count = 0;
-  moveCursor(1);
+  advanceAfterWrite();
 }
 
 void commitChord() {
@@ -289,7 +304,7 @@ void commitChord() {
     s.vels[i] = recVels[i];
   }
   recCount = 0;
-  moveCursor(1);
+  advanceAfterWrite();
 }
 
 void clearChannel(uint8_t c) {
@@ -378,7 +393,7 @@ void handleButton(uint8_t i) {
       case 1: moveCursor(1); break;
       case 2: writeStep(STEP_REST); break;   // skip
       case 3: writeStep(STEP_TIE); break;    // tie
-      case 5: editing = false; stopSounding(active); displayDirty = true; break;
+      case 5: exitEdit(); break;
       case 6: chans[active].steps[editCursor].type = STEP_REST;
               chans[active].steps[editCursor].count = 0;
               stopSounding(active);
@@ -717,6 +732,17 @@ void selftest() {
   stCheck("just inside top still 64", potMap(1023 - POT_EDGE, 1, NUM_STEPS), NUM_STEPS);
   stCheck("pot mid is mid", potMap(511, 1, NUM_STEPS), 32);
   stCheck("pot top reaches BPM_MAX", potMap(1023, BPM_MIN, BPM_MAX), BPM_MAX);
+
+  editing = true;
+  editCursor = patLen - 1;
+  writeStep(STEP_REST);
+  stCheck("last step exits edit", editing, 0);
+  stCheck("cursor stays on last step", editCursor, patLen - 1);
+  editing = true;
+  editCursor = 0;
+  writeStep(STEP_REST);
+  stCheck("earlier step stays in edit", editing, 1);
+  editing = false;
 
   stCheck("note cols C5", noteNameCols(72), 2);
   stCheck("note cols C#4", noteNameCols(61), 3);
