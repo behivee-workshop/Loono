@@ -51,6 +51,11 @@ Adafruit_NeoPixel pixels(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 // noise (or a floating pin) can't silently decide the pattern. 24 counts is
 // ~1.5 length steps — far above the jitter the deadband already absorbs.
 #define POT_TAKEOVER 24
+// A real pot never quite reaches either rail (wiper end resistance, ADC
+// headroom), so the ends of the sweep would never hit the end values: at the
+// top the length pot stuck at 63 of 64. The outer POT_EDGE counts at each end
+// are flattened onto the extremes. Widen it if an end is still unreachable.
+#define POT_EDGE 12
 
 // Full-frame OLED refresh is ~25ms at 400kHz, so it must never land on a step
 // boundary (188ms at 160 BPM). Throttled, and skipped near the next step.
@@ -406,6 +411,13 @@ void primePot(Pot &p) {
   p.anchor = p.lastFiltered;
 }
 
+// Scale a raw pot reading, with the unreachable ends of the sweep clamped so
+// both lo and hi are actually attainable.
+uint16_t potMap(uint16_t v, uint16_t lo, uint16_t hi) {
+  v = constrain(v, POT_EDGE, 1023 - POT_EDGE);
+  return map(v, POT_EDGE, 1023 - POT_EDGE, lo, hi);
+}
+
 // true with *out filled when this pot moved past the deadband.
 bool potMoved(Pot &p, uint16_t &out) {
   p.accum = p.accum - (p.accum >> 3) + analogRead(p.pin);
@@ -424,7 +436,7 @@ void readPots(uint32_t now) {
 
   uint16_t v;
   if (potMoved(bpmPot, v)) {
-    uint16_t next = map(v, 0, 1023, BPM_MIN, BPM_MAX);
+    uint16_t next = potMap(v, BPM_MIN, BPM_MAX);
     if (next != bpm) {
       bpm = next;
       displayDirty = true;
@@ -436,7 +448,7 @@ void readPots(uint32_t now) {
       int16_t turned = (int16_t)v - (int16_t)lenPot.anchor;
       if (turned >= POT_TAKEOVER || turned <= -POT_TAKEOVER) lenPotLive = true;
     }
-    if (lenPotLive) setPatLen(map(v, 0, 1023, 1, NUM_STEPS));
+    if (lenPotLive) setPatLen(potMap(v, 1, NUM_STEPS));
   }
 }
 
@@ -655,6 +667,12 @@ void selftest() {
   stCheck("step past old length survives", chans[0].steps[20].count, 1);
   stCheck("its note survives", chans[0].steps[20].notes[0], 72);
   patLen = 16;
+
+  stCheck("pot bottom reaches 1", potMap(0, 1, NUM_STEPS), 1);
+  stCheck("pot top reaches 64", potMap(1023, 1, NUM_STEPS), NUM_STEPS);
+  stCheck("just inside top still 64", potMap(1023 - POT_EDGE, 1, NUM_STEPS), NUM_STEPS);
+  stCheck("pot mid is mid", potMap(511, 1, NUM_STEPS), 32);
+  stCheck("pot top reaches BPM_MAX", potMap(1023, BPM_MIN, BPM_MAX), BPM_MAX);
 
   playStep = 7;
   stopClock();
