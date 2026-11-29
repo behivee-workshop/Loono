@@ -509,7 +509,6 @@ void drawSeqLine(uint8_t step) {
   display.print(step);
   display.print('/');
   display.print(patLen);
-  display.print(".st");
 
   uint8_t digits = (bpm >= 100) ? 3 : 2;
   display.setCursor(SCREEN_WIDTH - digits * CHAR_W2 + CHAR_PAD2, ROW1_Y);
