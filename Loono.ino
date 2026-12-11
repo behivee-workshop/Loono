@@ -289,8 +289,7 @@ void moveCursor(int8_t delta) {
 void setResolution(bool sixteenth) {
   chans[active].sixteenth = sixteenth;
   if (!sixteenth) editCursor &= ~1;
-  toast(sixteenth ? "16th" : "8th");
-  displayDirty = true;
+  displayDirty = true;  // the right column already names it; no flash needed
 }
 
 void exitEdit() {
@@ -526,7 +525,9 @@ void updateLeds() {
 // stacks the three settings in size 2, right-aligned. The right stack is held
 // to the top 48px in every mode so the rows never shift under you, which
 // leaves a full-width strip at the foot for the step contents in edit.
-#define BIG_Y 12
+#define BIG_Y 0
+// Right-aligned type would otherwise sit flush against the glass edge.
+#define MARGIN_R 3
 #define SET_Y1 0
 #define SET_Y2 16
 #define SET_Y3 32
@@ -572,7 +573,7 @@ void drawBigColumn() {
 // Right column: tempo, length, resolution. Each is right-aligned on its own
 // row, so the stack stays a column however many digits a value takes.
 void printRight2(uint8_t y, const char *text, uint8_t len) {
-  display.setCursor(SCREEN_WIDTH - len * CHAR_W2 + CHAR_PAD2, y);
+  display.setCursor(SCREEN_WIDTH - MARGIN_R - len * CHAR_W2 + CHAR_PAD2, y);
   display.print(text);
 }
 
@@ -581,7 +582,7 @@ void printRight2(uint8_t y, const char *text, uint8_t len) {
 void printRightNum2(uint8_t y, uint16_t n, char prefix) {
   uint8_t len = (n >= 100) ? 3 : (n >= 10) ? 2 : 1;
   if (prefix) len++;
-  display.setCursor(SCREEN_WIDTH - len * CHAR_W2 + CHAR_PAD2, y);
+  display.setCursor(SCREEN_WIDTH - MARGIN_R - len * CHAR_W2 + CHAR_PAD2, y);
   if (prefix) display.print(prefix);
   display.print(n);
 }

@@ -89,7 +89,7 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, bottom of the right column, and the toggle itself flashes `8th` or `16th` across the panel.
+**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, bottom of the right column, which is why the toggle needs no confirmation of its own.
 
 Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
@@ -126,9 +126,9 @@ Two columns. The left one holds the single number you actually read while playin
 
 The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6). A stopped lane has no playhead, so it reads `S-`; edit always shows its number, because that one is the cursor and the clock is stopped there anyway.
 
-The right column is tempo, length and resolution, each right-aligned on its own row. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The stack is pinned to the top 48 px in every mode, so the rows never shift as you change screens, and that leaves the foot free for the edit contents: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
+The right column is tempo, length and resolution, each right-aligned on its own row with 3 px off the glass edge. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The stack is pinned to the top 48 px in every mode, so the rows never shift as you change screens, and that leaves the foot free for the edit contents: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
 
-**Events take the whole panel.** Clear and a resolution change each flash as one centred word for a second, then the screen goes back to what it was showing. Transport doesn't need one: `S-` turning into a moving number *is* the Play, and the number turning back into `S-` is the Stop.
+**Clear takes the whole panel**, flashing one centred word for a second before the screen goes back to what it was showing. Nothing else needs a flash: `S-` turning into a moving number *is* the Play, the number turning back into `S-` is the Stop, and a resolution change is visible in the right column where it lands.
 
 ## Wiring
 
