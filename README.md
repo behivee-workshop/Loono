@@ -122,11 +122,11 @@ Two columns. The left one holds the single number you actually read while playin
 |---|---|---|---|
 | Left, size 3 | `C01` | `05` running, `S-` stopped | `05.` |
 | Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `16th` | `100` / `L16` / `16th` |
-| Foot, size 1 | — | — | `-` / `Tie` / note names |
+| Gap, size 1 | — | — | `-` / `Tie` / note names |
 
 The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6). A stopped lane has no playhead, so it reads `S-`; edit always shows its number, because that one is the cursor and the clock is stopped there anyway.
 
-The right column is tempo, length and resolution, each right-aligned on its own row with 3 px off the glass edge. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The stack is pinned to the top 48 px in every mode, so the rows never shift as you change screens, and that leaves the foot free for the edit contents: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
+The right column is tempo, length and resolution, each right-aligned with 3 px off the glass edge, spread over the full height: tempo on the top edge, length centred, resolution on the bottom. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The rows sit in the same places in every mode, so nothing shifts as you change screens. The edit contents take the gap above the bottom row: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
 
 **Clear takes the whole panel**, flashing one centred word for a second before the screen goes back to what it was showing. Nothing else needs a flash: `S-` turning into a moving number *is* the Play, the number turning back into `S-` is the Stop, and a resolution change is visible in the right column where it lands.
 

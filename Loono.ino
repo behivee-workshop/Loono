@@ -522,16 +522,17 @@ void updateLeds() {
 #define CHAR_PAD3 3
 
 // Two columns. Left is the one number you read while playing, in size 3; right
-// stacks the three settings in size 2, right-aligned. The right stack is held
-// to the top 48px in every mode so the rows never shift under you, which
-// leaves a full-width strip at the foot for the step contents in edit.
+// stacks the three settings in size 2, right-aligned and spread over the full
+// height — tempo on the top edge, length centred, resolution on the bottom.
+// Size-2 ink is 14px of its 16px cell, which is what the two end rows are set
+// against. The edit contents then take the gap above the bottom row.
 #define BIG_Y 0
 // Right-aligned type would otherwise sit flush against the glass edge.
 #define MARGIN_R 3
 #define SET_Y1 0
-#define SET_Y2 16
-#define SET_Y3 32
-#define INFO_Y 52
+#define SET_Y2 25
+#define SET_Y3 50
+#define INFO_Y 40
 
 // Channel ids are always two digits: 01 .. 12.
 void printNum2(uint8_t n) {
