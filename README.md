@@ -120,7 +120,7 @@ Two columns. The left one holds the single number you actually read while playin
 
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
-| Left, size 3 | `C01` | `05` running, `S-` stopped | `05.` |
+| Left, size 4 | `C01` | `05` running, `S-` stopped | `05.` |
 | Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `16th` | `100` / `L16` / `16th` |
 | Gap, size 1 | — | — | `-` / `Tie` / note names |
 

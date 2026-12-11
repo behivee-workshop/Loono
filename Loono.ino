@@ -518,14 +518,15 @@ void updateLeds() {
 // run gets that back or its last column falls off the panel.
 #define CHAR_W2 12
 #define CHAR_PAD2 2
-#define CHAR_W3 18
-#define CHAR_PAD3 3
 
-// Two columns. Left is the one number you read while playing, in size 3; right
+// Two columns. Left is the one number you read while playing, in size 4; right
 // stacks the three settings in size 2, right-aligned and spread over the full
 // height — tempo on the top edge, length centred, resolution on the bottom.
 // Size-2 ink is 14px of its 16px cell, which is what the two end rows are set
 // against. The edit contents then take the gap above the bottom row.
+//
+// Size 4 is the largest the left column fits: three glyphs ink out to x=68,
+// and the widest right-column row ("16th") reaches back to x=79.
 #define BIG_Y 0
 // Right-aligned type would otherwise sit flush against the glass edge.
 #define MARGIN_R 3
@@ -557,7 +558,7 @@ void drawCentered3(const char *msg) {
 // A stopped lane has no playhead to show, so it says so instead. Edit always
 // shows its number: that one is the cursor, and the clock is always stopped.
 void drawBigColumn() {
-  display.setTextSize(3);
+  display.setTextSize(4);
   display.setCursor(0, BIG_Y);
   if (!editing && !chans[active].sequencer) {
     display.print('C');
