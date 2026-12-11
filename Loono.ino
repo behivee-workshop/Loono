@@ -439,7 +439,6 @@ void handleButton(uint8_t i) {
     }
   } else if (i == 4) {
     playing ? stopClock() : startClock();  // global, live in every mode
-    toast(playing ? "Play" : "Stop");
   } else if (i == 5 && chans[active].sequencer) {
     enterEdit();
   }
@@ -553,16 +552,20 @@ void drawCentered3(const char *msg) {
 // Left column: the channel on a played screen, the step on a lane screen.
 // Step counts eighths so all four lanes read against one grid; a 1/16 lane
 // dots the off-beat ("05." sits between 5 and 6) to place it inside that.
+// A stopped lane has no playhead to show, so it says so instead. Edit always
+// shows its number: that one is the cursor, and the clock is always stopped.
 void drawBigColumn() {
   display.setTextSize(3);
   display.setCursor(0, BIG_Y);
-  if (editing || chans[active].sequencer) {
+  if (!editing && !chans[active].sequencer) {
+    display.print('C');
+    printNum2(active + 1);
+  } else if (!editing && !playing) {
+    display.print("S-");
+  } else {
     uint8_t slot = editing ? editCursor : playStep;
     printNum2(slot / 2 + 1);
     if ((slot & 1) && chans[active].sixteenth) display.print('.');
-  } else {
-    display.print('C');
-    printNum2(active + 1);
   }
 }
 

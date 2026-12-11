@@ -120,15 +120,15 @@ Two columns. The left one holds the single number you actually read while playin
 
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
-| Left, size 3 | `C01` | `05` | `05.` |
+| Left, size 3 | `C01` | `05` running, `S-` stopped | `05.` |
 | Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `16th` | `100` / `L16` / `16th` |
 | Foot, size 1 | — | — | `-` / `Tie` / note names |
 
-The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6).
+The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6). A stopped lane has no playhead, so it reads `S-`; edit always shows its number, because that one is the cursor and the clock is stopped there anyway.
 
 The right column is tempo, length and resolution, each right-aligned on its own row. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The stack is pinned to the top 48 px in every mode, so the rows never shift as you change screens, and that leaves the foot free for the edit contents: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
 
-**Events take the whole panel.** Play, Stop, Clear and a resolution change each flash as one centred word for a second, then the screen goes back to what it was showing. So the screen never *states* whether the clock is running — the step number moving is what tells you that, and the LED tells you which mode you're in.
+**Events take the whole panel.** Clear and a resolution change each flash as one centred word for a second, then the screen goes back to what it was showing. Transport doesn't need one: `S-` turning into a moving number *is* the Play, and the number turning back into `S-` is the Stop.
 
 ## Wiring
 
