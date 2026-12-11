@@ -562,22 +562,19 @@ void updateDisplay(uint32_t now) {
   display.clearDisplay();
 
   // Mode is read off the LED colors, so the screen never names it.
+  // Row 1 is the same on every screen: position/length and tempo.
+  drawSeqLine(editing ? editCursor + 1 : playStep + 1);
+
   display.setTextSize(2);
+  display.setCursor(0, ROW2_Y);
   if (editing) {
-    drawSeqLine(editCursor + 1);
-    display.setCursor(0, ROW2_Y);
     display.print("Edit ");
     printNum2(active + 1);
     if (!toastMsg) drawStepLine();
   } else if (chans[active].sequencer) {
-    drawSeqLine(playStep + 1);
-    display.setCursor(0, ROW2_Y);
     display.print(playing ? "Play " : "Stop ");
     printNum2(active + 1);
   } else {
-    display.setCursor(0, ROW1_Y);
-    display.print("Loono");
-    display.setCursor(0, ROW2_Y);
     display.print("Chan ");
     printNum2(active + 1);
   }
