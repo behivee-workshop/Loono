@@ -112,11 +112,11 @@ Three rows, the top two in big type:
 
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
-| Row 1 | `Loono` | `5/16` · `100` | `5/16` · `100` |
+| Row 1 | `5/16` · `100` | `5/16` · `100` | `5/16` · `100` |
 | Row 2 | `Chan 01` | `Play 01` / `Stop 01` | `Edit 01` |
 | Row 3 | — | — | `-` / `Tie` / note names |
 
-Row 1 on a lane screen is position and length left, tempo hard right — the position is the playhead in sequencer mode and the cursor in edit. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
+Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
 
 ## Wiring
 
