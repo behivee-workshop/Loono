@@ -6,7 +6,7 @@
 //   D2-D5   buttons row 1 (INPUT_PULLUP)
 //   D6-D9   buttons row 2 (INPUT_PULLUP)
 //   A0      tempo pot, 60-160 BPM
-//   A1      pattern length pot, 1-64 steps (global)
+//   A1      pattern length pot, 1-64 eighths (global)
 //   D0/RX1  MIDI in (opto circuit, Serial1 @ 31250 baud)
 //   D1/TX1  MIDI out (Serial1 @ 31250 baud)
 //   SDA/SCL OLED 128x64 (SSD1306, I2C)
@@ -33,7 +33,11 @@ Adafruit_NeoPixel pixels(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 #define LEN_POT_PIN A1  // pattern length
 
 #define NUM_CH 4
-#define NUM_STEPS 64  // every lane always stores 64; patLen picks how many play
+// The grid is 1/16 everywhere under the hood; patLen counts eighths, so a
+// lane needs two slots per eighth. A 1/8 lane writes the pair together, the
+// off-beat slot taking an auto-tie; a 1/16 lane writes each slot on its own.
+#define NUM_STEPS 128  // 1/16 slots stored per lane; patLen picks how many play
+#define MAX_LEN (NUM_STEPS / 2)  // longest pattern, in eighths
 #define MAX_CHORD 4
 
 #define BPM_MIN 60
@@ -59,8 +63,8 @@ Adafruit_NeoPixel pixels(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 #define POT_EDGE 12
 
 // Full-frame OLED refresh is ~25ms at 400kHz, so it must never land on a step
-// boundary (188ms at 160 BPM). Throttled, and skipped near the next step.
-#define DISPLAY_MIN_INTERVAL_US 120000
+// boundary (94ms at 160 BPM). Throttled, and skipped near the next step.
+#define DISPLAY_MIN_INTERVAL_US 90000
 #define DISPLAY_STEP_GUARD_US 40000
 
 // How long an audition of a step rings when you arrive on it, and how long a
@@ -79,6 +83,7 @@ struct Step {
 
 struct Channel {
   bool sequencer;
+  bool sixteenth;                  // false = 1/8 lane, writes slots in pairs
   Step steps[NUM_STEPS];
   uint8_t soundCount;              // notes currently ringing from this lane
   uint8_t soundNotes[MAX_CHORD];
@@ -92,7 +97,7 @@ bool editing = false;
 bool playing = false;
 uint8_t playStep = 0;
 uint8_t editCursor = 0;
-// How many of the 64 stored steps play, shared by all lanes like the clock.
+// Pattern length in eighths, shared by all lanes like the clock.
 // Shortening never erases: lengthen again and the steps come back.
 uint8_t patLen = 16;
 uint32_t stepStart = 0;  // micros
@@ -128,9 +133,13 @@ bool lenPotLive = false;  // false until A1 is actually turned
 
 const char *NOTE_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
-// One step = one 1/8 note. Microseconds, not millis: at 160 BPM a step is
-// 187.5ms, and truncating that to 187ms runs the tempo fast and drifts the grid.
-uint32_t stepUs() { return 30000000UL / bpm; }
+// One slot = one 1/16 note. Microseconds, not millis: at 160 BPM a slot is
+// 93.75ms, and truncating that to 93ms runs the tempo fast and drifts the grid.
+uint32_t stepUs() { return 15000000UL / bpm; }
+
+// Slots in the playing window, and how far the edit cursor jumps per press.
+uint8_t slotLen() { return patLen * 2; }
+uint8_t stride() { return chans[active].sixteenth ? 1 : 2; }
 
 uint32_t gateUs() {
   uint8_t pct = (bpm >= GATE_SPLIT_BPM) ? GATE_PCT_FAST : GATE_PCT_SLOW;
@@ -182,7 +191,7 @@ void stopClock() {
 }
 
 void fireStep() {
-  uint8_t nextIdx = (playStep + 1) % patLen;
+  uint8_t nextIdx = (playStep + 1) % slotLen();
   for (uint8_t c = 0; c < NUM_CH; c++) {
     if (!chans[c].sequencer) continue;
     Step &s = chans[c].steps[playStep];
@@ -225,7 +234,7 @@ void advanceClock(uint32_t now) {
   if (now - stepStart < su) return;
   stepStart += su;  // accumulate, so the grid doesn't drift with loop jitter
   if (now - stepStart >= su * 2) stepStart = now;  // resync if we fell behind
-  playStep = (playStep + 1) % patLen;  // shortening lands back in the window here
+  playStep = (playStep + 1) % slotLen();  // shortening lands back in the window here
   fireStep();
   displayDirty = true;
 }
@@ -264,13 +273,23 @@ void previewStep() {
 void setPatLen(uint8_t n) {
   if (n == patLen) return;
   patLen = n;
-  if (editCursor >= patLen) editCursor = patLen - 1;
+  if (editCursor >= slotLen()) editCursor = slotLen() - stride();
   displayDirty = true;
 }
 
 void moveCursor(int8_t delta) {
-  editCursor = (editCursor + patLen + delta) % patLen;
+  uint8_t len = slotLen();
+  editCursor = (editCursor + len + delta * stride()) % len;
   previewStep();
+  displayDirty = true;
+}
+
+// Per lane, and live while editing. A 1/8 lane can only sit on on-beat slots,
+// so dropping back to 1/8 snaps the cursor down to the eighth it was inside.
+void setResolution(bool sixteenth) {
+  chans[active].sixteenth = sixteenth;
+  if (!sixteenth) editCursor &= ~1;
+  toast(sixteenth ? "1/16 notes" : "1/8 notes");
   displayDirty = true;
 }
 
@@ -285,14 +304,25 @@ void exitEdit() {
 // instead of wrapping to step 1 and overwriting what's already there. The
 // arrows still wrap, so the cursor can be walked back round on purpose.
 void advanceAfterWrite() {
-  if (editCursor + 1 >= patLen) exitEdit();
+  if (editCursor + stride() >= slotLen()) exitEdit();
   else moveCursor(1);
+}
+
+// On a 1/8 lane the off-beat slot belongs to the note just written: a chord
+// sustains into it as a tie, a rest or tie repeats. That is what makes the
+// 1/16 grid invisible until the lane is switched to it.
+void fillOffBeat(uint8_t type) {
+  if (chans[active].sixteenth) return;
+  Step &off = chans[active].steps[editCursor | 1];
+  off.type = (type == STEP_CHORD) ? STEP_TIE : type;
+  off.count = 0;
 }
 
 void writeStep(uint8_t type) {
   Step &s = chans[active].steps[editCursor];
   s.type = type;
   s.count = 0;
+  fillOffBeat(type);
   advanceAfterWrite();
 }
 
@@ -305,6 +335,7 @@ void commitChord() {
     s.vels[i] = recVels[i];
   }
   recCount = 0;
+  fillOffBeat(STEP_CHORD);
   advanceAfterWrite();
 }
 
@@ -395,11 +426,7 @@ void handleButton(uint8_t i) {
       case 2: writeStep(STEP_REST); break;   // skip
       case 3: writeStep(STEP_TIE); break;    // tie
       case 5: exitEdit(); break;
-      case 6: chans[active].steps[editCursor].type = STEP_REST;
-              chans[active].steps[editCursor].count = 0;
-              stopSounding(active);
-              toast("Step cleared");
-              break;
+      case 6: setResolution(!chans[active].sixteenth); break;
     }
     return;
   }
@@ -458,13 +485,13 @@ void readPots(uint32_t now) {
       displayDirty = true;
     }
   }
-  // 1024 counts over 64 lengths is 16 per step, well clear of the deadband.
+  // 1024 counts over 64 eighths is 16 per step, well clear of the deadband.
   if (potMoved(lenPot, v)) {
     if (!lenPotLive) {
       int16_t turned = (int16_t)v - (int16_t)lenPot.anchor;
       if (turned >= POT_TAKEOVER || turned <= -POT_TAKEOVER) lenPotLive = true;
     }
-    if (lenPotLive) setPatLen(potMap(v, 1, NUM_STEPS));
+    if (lenPotLive) setPatLen(potMap(v, 1, MAX_LEN));
   }
 }
 
@@ -503,13 +530,16 @@ void printNum2(uint8_t n) {
   display.print(n);
 }
 
-// Position and length left, tempo hard right. Heads both lane screens.
-void drawSeqLine(uint8_t step) {
+// Position and length left, tempo hard right. Heads every screen. Position
+// always counts eighths so all four lanes read against one grid; a 1/16 lane
+// dots the off-beat ("3/16." sits between 3 and 4) to place it inside that.
+void drawSeqLine(uint8_t slot) {
   display.setTextSize(2);
   display.setCursor(0, ROW1_Y);
-  display.print(step);
+  display.print(slot / 2 + 1);
   display.print('/');
   display.print(patLen);
+  if ((slot & 1) && chans[active].sixteenth) display.print('.');
 
   uint8_t digits = (bpm >= 100) ? 3 : 2;
   display.setCursor(SCREEN_WIDTH - digits * CHAR_W2 + CHAR_PAD2, ROW1_Y);
@@ -563,7 +593,7 @@ void updateDisplay(uint32_t now) {
 
   // Mode is read off the LED colors, so the screen never names it.
   // Row 1 is the same on every screen: position/length and tempo.
-  drawSeqLine(editing ? editCursor + 1 : playStep + 1);
+  drawSeqLine(editing ? editCursor : playStep);
 
   display.setTextSize(2);
   display.setCursor(0, ROW2_Y);
@@ -610,12 +640,20 @@ void stCheck(const char *name, long got, long want) {
 void selftest() {
   stFails = 0;
 
-  bpm = 60;  stCheck("stepUs@60 is 1/8 note", stepUs(), 500000);
-  bpm = 120; stCheck("stepUs@120", stepUs(), 250000);
-  bpm = 160; stCheck("stepUs@160 keeps .5ms", stepUs(), 187500);
+  bpm = 60;  stCheck("stepUs@60 is 1/16 note", stepUs(), 250000);
+  bpm = 120; stCheck("stepUs@120", stepUs(), 125000);
+  bpm = 160; stCheck("stepUs@160 keeps .75ms", stepUs(), 93750);
 
-  bpm = 100; stCheck("gate@100 slow 70pct", gateUs(), 210000);
-  bpm = 120; stCheck("gate@120 fast 90pct", gateUs(), 225000);
+  bpm = 100; stCheck("gate@100 slow 70pct", gateUs(), 105000);
+  bpm = 120; stCheck("gate@120 fast 90pct", gateUs(), 112500);
+
+  patLen = 16;
+  stCheck("16 eighths is 32 slots", slotLen(), 32);
+  chans[0].sixteenth = false;
+  stCheck("eighth lane strides 2", stride(), 2);
+  chans[0].sixteenth = true;
+  stCheck("sixteenth lane strides 1", stride(), 1);
+  chans[0].sixteenth = false;
 
   clearChannel(0);
   stCheck("cleared step is rest", chans[0].steps[3].type, STEP_REST);
@@ -673,47 +711,65 @@ void selftest() {
   stCheck("commits on last release", chans[0].steps[0].type, STEP_CHORD);
   stCheck("commit kept 4 notes", chans[0].steps[0].count, 4);
   stCheck("commit kept velocity", chans[0].steps[0].vels[1], 90);
-  stCheck("cursor advanced", editCursor, 1);
+  stCheck("off-beat auto-tied", chans[0].steps[1].type, STEP_TIE);
+  stCheck("cursor advanced an eighth", editCursor, 2);
   noteOff(76);  // stray release of the ignored note must not re-commit
-  stCheck("stray release is inert", editCursor, 1);
+  stCheck("stray release is inert", editCursor, 2);
+
+  // A 1/16 lane owns each slot outright: no auto-tie, cursor walks by one.
+  clearChannel(0);
+  chans[0].sixteenth = true;
+  editCursor = 0;
+  recCount = 0;
+  memset(keyHeld, 0, sizeof(keyHeld));
+  noteOn(60, 100); noteOff(60);
+  stCheck("sixteenth leaves off-beat", chans[0].steps[1].type, STEP_REST);
+  stCheck("sixteenth cursor steps one", editCursor, 1);
+  // Writing the off-beat, then dropping to 1/8, snaps onto its own eighth.
+  writeStep(STEP_TIE);
+  editCursor = 5;
+  setResolution(false);
+  stCheck("drop to 1/8 snaps even", editCursor, 4);
+  stCheck("off-beat note survives", chans[0].steps[1].type, STEP_TIE);
+  chans[0].sixteenth = false;
+  editing = true;
 
   // Length windows playback and the cursor without erasing anything past it.
   clearChannel(0);
   patLen = 16;
-  editCursor = 15;
-  chans[0].steps[20].type = STEP_CHORD;  // outside the window
-  chans[0].steps[20].count = 1;
-  chans[0].steps[20].notes[0] = 72;
+  editCursor = 30;       // last eighth of a 32-slot window
+  chans[0].steps[40].type = STEP_CHORD;  // outside the window
+  chans[0].steps[40].count = 1;
+  chans[0].steps[40].notes[0] = 72;
   moveCursor(1);
   stCheck("cursor wraps at length", editCursor, 0);
-  setPatLen(8);
   editCursor = 12;
   setPatLen(8);          // no-op, cursor must stay put
   stCheck("same length leaves cursor", editCursor, 12);
   patLen = 16;
-  editCursor = 12;
+  editCursor = 24;
   setPatLen(8);
-  stCheck("shrink pulls cursor in", editCursor, 7);
-  playStep = 20;
+  stCheck("shrink pulls cursor in", editCursor, 14);
+  playStep = 40;
   stepStart = micros();
   advanceClock(micros() + stepUs());
-  stCheck("playback wraps into window", playStep < patLen, 1);
+  stCheck("playback wraps into window", playStep < slotLen(), 1);
   setPatLen(32);
-  stCheck("step past old length survives", chans[0].steps[20].count, 1);
-  stCheck("its note survives", chans[0].steps[20].notes[0], 72);
+  stCheck("step past old length survives", chans[0].steps[40].count, 1);
+  stCheck("its note survives", chans[0].steps[40].notes[0], 72);
   patLen = 16;
 
-  stCheck("pot bottom reaches 1", potMap(0, 1, NUM_STEPS), 1);
-  stCheck("pot top reaches 64", potMap(1023, 1, NUM_STEPS), NUM_STEPS);
-  stCheck("just inside top still 64", potMap(1023 - POT_EDGE, 1, NUM_STEPS), NUM_STEPS);
-  stCheck("pot mid is mid", potMap(511, 1, NUM_STEPS), 32);
+  stCheck("pot bottom reaches 1", potMap(0, 1, MAX_LEN), 1);
+  stCheck("pot top reaches 64", potMap(1023, 1, MAX_LEN), MAX_LEN);
+  stCheck("just inside top still 64", potMap(1023 - POT_EDGE, 1, MAX_LEN), MAX_LEN);
+  stCheck("pot mid is mid", potMap(511, 1, MAX_LEN), 32);
   stCheck("pot top reaches BPM_MAX", potMap(1023, BPM_MIN, BPM_MAX), BPM_MAX);
 
   editing = true;
-  editCursor = patLen - 1;
+  editCursor = slotLen() - 2;
   writeStep(STEP_REST);
   stCheck("last step exits edit", editing, 0);
-  stCheck("cursor stays on last step", editCursor, patLen - 1);
+  stCheck("cursor stays on last step", editCursor, slotLen() - 2);
   editing = true;
   editCursor = 0;
   writeStep(STEP_REST);
@@ -727,6 +783,9 @@ void selftest() {
   editing = false;
   clearChannel(0);
   chans[0].sequencer = false;
+  chans[0].sixteenth = false;
+  editCursor = 0;
+  toastMsg = nullptr;
   playStep = 0;
   recCount = 0;
   memset(keyHeld, 0, sizeof(keyHeld));
