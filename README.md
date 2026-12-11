@@ -89,7 +89,7 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together.
+**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, small on the right of row 2.
 
 Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
@@ -121,10 +121,10 @@ Three rows, the top two in big type:
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
 | Row 1 | `5/16` · `100` | `5/16` · `100` | `5/16.` · `100` |
-| Row 2 | `Chan 01` | `Play 01` / `Stop 01` | `Edit 01` |
+| Row 2 | `Chan 01` | `Play 01` / `Stop 01` · `16th` | `Edit 01` · `16th` |
 | Row 3 | — | — | `-` / `Tie` / note names |
 
-Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. It always counts **eighths**, so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`5/16.` sits between 5 and 6). Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
+Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. It always counts **eighths**, so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`5/16.` sits between 5 and 6). Row 2 carries the mode and channel in big type with the lane's resolution small on the right, beside the button that toggles it. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
 
 ## Wiring
 

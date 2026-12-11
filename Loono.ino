@@ -519,6 +519,10 @@ void updateLeds() {
 // right-aligned run gets 2px back or its last column falls off the panel.
 #define CHAR_W2 12
 #define CHAR_PAD2 2
+// Size-1 equivalents, and the drop that sits small type on the big line's body.
+#define CHAR_W1 6
+#define CHAR_PAD1 1
+#define SMALL_DROP 4
 // The three rows of a 64px panel: two size-2 lines and a size-1 line.
 #define ROW1_Y 0
 #define ROW2_Y 24
@@ -544,6 +548,17 @@ void drawSeqLine(uint8_t slot) {
   uint8_t digits = (bpm >= 100) ? 3 : 2;
   display.setCursor(SCREEN_WIDTH - digits * CHAR_W2 + CHAR_PAD2, ROW1_Y);
   display.print(bpm);
+}
+
+// Right-aligned small label on a size-2 row. The lane's resolution rides here,
+// beside the mode, because that is the row whose button (D8) toggles it.
+void drawResolution() {
+  const char *label = chans[active].sixteenth ? "16th" : "8th";
+  uint8_t n = chans[active].sixteenth ? 4 : 3;
+  display.setTextSize(1);
+  display.setCursor(SCREEN_WIDTH - n * CHAR_W1 + CHAR_PAD1, ROW2_Y + SMALL_DROP);
+  display.print(label);
+  display.setTextSize(2);
 }
 
 void printNoteName(uint8_t note) {
@@ -600,10 +615,12 @@ void updateDisplay(uint32_t now) {
   if (editing) {
     display.print("Edit ");
     printNum2(active + 1);
+    drawResolution();
     if (!toastMsg) drawStepLine();
   } else if (chans[active].sequencer) {
     display.print(playing ? "Play " : "Stop ");
     printNum2(active + 1);
+    drawResolution();
   } else {
     display.print("Chan ");
     printNum2(active + 1);
