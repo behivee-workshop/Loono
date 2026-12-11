@@ -289,7 +289,7 @@ void moveCursor(int8_t delta) {
 void setResolution(bool sixteenth) {
   chans[active].sixteenth = sixteenth;
   if (!sixteenth) editCursor &= ~1;
-  toast(sixteenth ? "1/16 notes" : "1/8 notes");
+  toast(sixteenth ? "16th" : "8th");
   displayDirty = true;
 }
 
@@ -415,7 +415,7 @@ void handleButton(uint8_t i) {
   // so a bad pattern can be wiped without stopping.
   if (i == 7 && chans[active].sequencer) {
     clearChannel(active);
-    toast("All cleared");
+    toast("Clear");
     return;
   }
 
@@ -439,6 +439,7 @@ void handleButton(uint8_t i) {
     }
   } else if (i == 4) {
     playing ? stopClock() : startClock();  // global, live in every mode
+    toast(playing ? "Play" : "Stop");
   } else if (i == 5 && chans[active].sequencer) {
     enterEdit();
   }
@@ -515,18 +516,22 @@ void updateLeds() {
   if (changed) pixels.show();
 }
 
-// Size-2 glyph advance. The glyph itself is 10px of that cell, so a
-// right-aligned run gets 2px back or its last column falls off the panel.
+// Glyph advances. The ink is one pixel narrower per size, so a right-aligned
+// run gets that back or its last column falls off the panel.
 #define CHAR_W2 12
 #define CHAR_PAD2 2
-// Size-1 equivalents, and the drop that sits small type on the big line's body.
-#define CHAR_W1 6
-#define CHAR_PAD1 1
-#define SMALL_DROP 4
-// The three rows of a 64px panel: two size-2 lines and a size-1 line.
-#define ROW1_Y 0
-#define ROW2_Y 24
-#define ROW3_Y 48
+#define CHAR_W3 18
+#define CHAR_PAD3 3
+
+// Two columns. Left is the one number you read while playing, in size 3; right
+// stacks the three settings in size 2, right-aligned. The right stack is held
+// to the top 48px in every mode so the rows never shift under you, which
+// leaves a full-width strip at the foot for the step contents in edit.
+#define BIG_Y 12
+#define SET_Y1 0
+#define SET_Y2 16
+#define SET_Y3 32
+#define INFO_Y 52
 
 // Channel ids are always two digits: 01 .. 12.
 void printNum2(uint8_t n) {
@@ -534,31 +539,56 @@ void printNum2(uint8_t n) {
   display.print(n);
 }
 
-// Position and length left, tempo hard right. Heads every screen. Position
-// always counts eighths so all four lanes read against one grid; a 1/16 lane
-// dots the off-beat ("3/16." sits between 3 and 4) to place it inside that.
-void drawSeqLine(uint8_t slot) {
-  display.setTextSize(2);
-  display.setCursor(0, ROW1_Y);
-  display.print(slot / 2 + 1);
-  display.print('/');
-  display.print(patLen);
-  if ((slot & 1) && chans[active].sixteenth) display.print('.');
-
-  uint8_t digits = (bpm >= 100) ? 3 : 2;
-  display.setCursor(SCREEN_WIDTH - digits * CHAR_W2 + CHAR_PAD2, ROW1_Y);
-  display.print(bpm);
+// One word, size 3, in the middle of an otherwise empty panel. Transport and
+// clear say what they did this way and then get out of the screen's way.
+void drawCentered3(const char *msg) {
+  int16_t bx, by;
+  uint16_t bw, bh;
+  display.setTextSize(3);
+  display.getTextBounds(msg, 0, 0, &bx, &by, &bw, &bh);
+  display.setCursor((SCREEN_WIDTH - bw) / 2 - bx, (SCREEN_HEIGHT - bh) / 2 - by);
+  display.print(msg);
 }
 
-// Right-aligned small label on a size-2 row. The lane's resolution rides here,
-// beside the mode, because that is the row whose button (D8) toggles it.
-void drawResolution() {
-  const char *label = chans[active].sixteenth ? "16th" : "8th";
-  uint8_t n = chans[active].sixteenth ? 4 : 3;
-  display.setTextSize(1);
-  display.setCursor(SCREEN_WIDTH - n * CHAR_W1 + CHAR_PAD1, ROW2_Y + SMALL_DROP);
-  display.print(label);
+// Left column: the channel on a played screen, the step on a lane screen.
+// Step counts eighths so all four lanes read against one grid; a 1/16 lane
+// dots the off-beat ("05." sits between 5 and 6) to place it inside that.
+void drawBigColumn() {
+  display.setTextSize(3);
+  display.setCursor(0, BIG_Y);
+  if (editing || chans[active].sequencer) {
+    uint8_t slot = editing ? editCursor : playStep;
+    printNum2(slot / 2 + 1);
+    if ((slot & 1) && chans[active].sixteenth) display.print('.');
+  } else {
+    display.print('C');
+    printNum2(active + 1);
+  }
+}
+
+// Right column: tempo, length, resolution. Each is right-aligned on its own
+// row, so the stack stays a column however many digits a value takes.
+void printRight2(uint8_t y, const char *text, uint8_t len) {
+  display.setCursor(SCREEN_WIDTH - len * CHAR_W2 + CHAR_PAD2, y);
+  display.print(text);
+}
+
+// Counted rather than formatted: snprintf costs ~10KB of flash here. Pass 0
+// for no prefix; length takes an "L" so L16 can't be misread as the 16th.
+void printRightNum2(uint8_t y, uint16_t n, char prefix) {
+  uint8_t len = (n >= 100) ? 3 : (n >= 10) ? 2 : 1;
+  if (prefix) len++;
+  display.setCursor(SCREEN_WIDTH - len * CHAR_W2 + CHAR_PAD2, y);
+  if (prefix) display.print(prefix);
+  display.print(n);
+}
+
+void drawSettingsColumn() {
   display.setTextSize(2);
+  printRightNum2(SET_Y1, bpm, 0);
+  printRightNum2(SET_Y2, patLen, 'L');
+  if (chans[active].sixteenth) printRight2(SET_Y3, "16th", 4);
+  else                         printRight2(SET_Y3, "8th", 3);
 }
 
 void printNoteName(uint8_t note) {
@@ -566,11 +596,11 @@ void printNoteName(uint8_t note) {
   display.print((int)(note / 12) - 1);
 }
 
-// Row 3 in edit mode: held keys while a chord is being built, otherwise what
-// the step already holds.
+// The foot of the edit screen: held keys while a chord is being built,
+// otherwise what the step already holds.
 void drawStepLine() {
   display.setTextSize(1);
-  display.setCursor(0, ROW3_Y);
+  display.setCursor(0, INFO_Y);
 
   uint8_t count = recCount;
   const uint8_t *notes = recNotes;
@@ -607,29 +637,12 @@ void updateDisplay(uint32_t now) {
   display.clearDisplay();
 
   // Mode is read off the LED colors, so the screen never names it.
-  // Row 1 is the same on every screen: position/length and tempo.
-  drawSeqLine(editing ? editCursor : playStep);
-
-  display.setTextSize(2);
-  display.setCursor(0, ROW2_Y);
-  if (editing) {
-    display.print("Edit ");
-    printNum2(active + 1);
-    drawResolution();
-    if (!toastMsg) drawStepLine();
-  } else if (chans[active].sequencer) {
-    display.print(playing ? "Play " : "Stop ");
-    printNum2(active + 1);
-    drawResolution();
-  } else {
-    display.print("Chan ");
-    printNum2(active + 1);
-  }
-
   if (toastMsg) {
-    display.setTextSize(1);
-    display.setCursor(0, ROW3_Y);
-    display.print(toastMsg);
+    drawCentered3(toastMsg);  // an event owns the whole panel while it lasts
+  } else {
+    drawBigColumn();
+    drawSettingsColumn();
+    if (editing) drawStepLine();
   }
 
   display.display();
@@ -837,12 +850,7 @@ void setup() {
   // run would bounce its last character onto the next line. Nothing drawn
   // here relies on wrapping.
   display.setTextWrap(false);
-  display.setTextSize(3);
-  int16_t bx, by;
-  uint16_t bw, bh;
-  display.getTextBounds("Loono", 0, 0, &bx, &by, &bw, &bh);
-  display.setCursor((SCREEN_WIDTH - bw) / 2 - bx, (SCREEN_HEIGHT - bh) / 2 - by);
-  display.print("Loono");
+  drawCentered3("Loono");
   display.display();
   delay(2000);  // splash; the only delay() in the sketch
 

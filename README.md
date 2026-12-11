@@ -78,7 +78,7 @@ Arming edit stops the clock and puts the cursor on step 1.
 
 Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
-To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing. Clear all flashes a one-second confirmation.
+To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing. Clear all flashes `Clear` across the whole screen for a second.
 
 Writing the *last* step of the pattern leaves edit mode on its own, so a lane filled front to back ends itself. Prev/Next still wrap, so you can walk the cursor back round to fix a step.
 
@@ -89,7 +89,7 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, small on the right of row 2.
+**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, bottom of the right column, and the toggle itself flashes `8th` or `16th` across the panel.
 
 Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
@@ -116,15 +116,19 @@ Length boots at **16** rather than reading the knob, so a pot left at some odd p
 
 ### The screen
 
-Three rows, the top two in big type:
+Two columns. The left one holds the single number you actually read while playing, in the largest type the panel fits; the right one stacks the three settings beside it.
 
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
-| Row 1 | `5/16` · `100` | `5/16` · `100` | `5/16.` · `100` |
-| Row 2 | `Chan 01` | `Play 01` / `Stop 01` · `16th` | `Edit 01` · `16th` |
-| Row 3 | — | — | `-` / `Tie` / note names |
+| Left, size 3 | `C01` | `05` | `05.` |
+| Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `16th` | `100` / `L16` / `16th` |
+| Foot, size 1 | — | — | `-` / `Tie` / note names |
 
-Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. It always counts **eighths**, so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`5/16.` sits between 5 and 6). Row 2 carries the mode and channel in big type with the lane's resolution small on the right, beside the button that toggles it. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
+The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6).
+
+The right column is tempo, length and resolution, each right-aligned on its own row. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The stack is pinned to the top 48 px in every mode, so the rows never shift as you change screens, and that leaves the foot free for the edit contents: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
+
+**Events take the whole panel.** Play, Stop, Clear and a resolution change each flash as one centred word for a second, then the screen goes back to what it was showing. So the screen never *states* whether the clock is running — the step number moving is what tells you that, and the LED tells you which mode you're in.
 
 ## Wiring
 
