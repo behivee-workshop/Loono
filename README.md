@@ -28,7 +28,7 @@ Each of the four channels sits in one of three modes:
 
 A channel is sequenced or played, never both. Colour carries the mode, so the screen never names it.
 
-Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**.
+Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**. Resolution is *not*: each lane runs 1/8 or 1/16 notes independently, against that one grid.
 
 Remapping happens per message, using whichever channel is active at that moment. Hold a key, switch channels, and the note-off lands on the new channel — so the held note sustains by itself on the channel you left. That quirk is deliberate. To stop it stranding a note, switching *into* a standard-mode channel sends All Notes Off on it first; switching into a sequencer channel skips that, so it never cuts a tie the lane is legitimately holding.
 
@@ -62,7 +62,7 @@ Press a channel button to select it. Press the button of the channel that's *alr
 |---|---|---|---|
 | Play / Stop | Edit (arm) | — | Clear all |
 
-Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests all 64 stored steps of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
+Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests every stored slot of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 
 ### Edit
 
@@ -74,11 +74,11 @@ Arming edit stops the clock and puts the cursor on step 1.
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| — | Exit edit | Clear step | Clear all |
+| Play / Stop | Exit edit | 1/8 ↔ 1/16 | Clear all |
 
 Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
-To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing, **Clear step** rests the step in place. Either clear flashes a one-second confirmation.
+To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing. Clear all flashes a one-second confirmation.
 
 Writing the *last* step of the pattern leaves edit mode on its own, so a lane filled front to back ends itself. Prev/Next still wrap, so you can walk the cursor back round to fix a step.
 
@@ -87,20 +87,28 @@ Editing is audible, which is what makes a lane reviewable:
 - Keys sound on the channel as you press them, so you hear what you're about to record.
 - *Arriving* on a step — by arrow, or by the auto-advance after a commit, skip or tie — sounds whatever that step already holds. Walk the arrows to audition a lane, stop on a step you don't like, play new keys over it.
 
+### Resolution
+
+**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together.
+
+Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
+
+Flipping back to 1/8 doesn't erase anything — off-beat notes keep playing, the cursor just stops landing on them. Writing over the eighth they sit inside is what replaces them.
+
 ### Tempo and pattern length
 
-`A0` sets tempo, 60–160 BPM, live while playing. One step is one 8th note — `60000 / BPM / 2` ms, so 500 ms at 60 BPM down to 188 ms at 160.
+`A0` sets tempo, 60–160 BPM, live while playing. The clock ticks in 1/16 notes — `60000 / BPM / 4` ms, so 250 ms at 60 BPM down to 94 ms at 160.
 
-How long a chord rings is a percentage of its step, split by tempo because one ratio doesn't suit both ends:
+How long a chord rings is a percentage of its slot, split by tempo because one ratio doesn't suit both ends:
 
 | Tempo | Gate | Why |
 |---|---|---|
-| Under 120 BPM | 70% of the step | Long steps get space between notes instead of smearing together |
-| 120 BPM and up | 90% of the step | Short steps stay audible, with just enough gap for repeated chords to retrigger |
+| Under 120 BPM | 70% of the slot | Long steps get space between notes instead of smearing together |
+| 120 BPM and up | 90% of the slot | Short steps stay audible, with just enough gap for repeated chords to retrigger |
 
-Both are tuning constants — adjust by ear on the real synths.
+Both are tuning constants — adjust by ear on the real synths. A note holds through its ties and takes the gate on the last one, so a 1/8 note on a 1/8 lane rings one full 1/16 plus the gate — 85% of the eighth at the slow setting. Legato by construction; shorten `GATE_PCT_SLOW` if you want it drier.
 
-`A1` sets pattern length. Every lane always stores **64 steps**; the pot picks how many of them play, 1–64, globally for all four lanes. It's live in every mode, mid-playback included, so the loop can be squeezed to an 8-step stutter and opened back out while the clock runs.
+`A1` sets pattern length, **in eighths**. Every lane always stores 64 eighths (128 slots); the pot picks how many of them play, 1–64, globally for all four lanes. It's live in every mode, mid-playback included, so the loop can be squeezed to an 8-step stutter and opened back out while the clock runs.
 
 Shortening never erases. Record 32 steps, turn the length down to 16 and you hear steps 1–16; open it back to 32 and steps 17–32 play again exactly as recorded. A cut mid-playback takes effect at the next step boundary, so the chord already ringing finishes its gate. Length also bounds editing — at 16 the cursor covers steps 1–16 — so set the length you want before recording into it.
 
@@ -112,11 +120,11 @@ Three rows, the top two in big type:
 
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
-| Row 1 | `5/16` · `100` | `5/16` · `100` | `5/16` · `100` |
+| Row 1 | `5/16` · `100` | `5/16` · `100` | `5/16.` · `100` |
 | Row 2 | `Chan 01` | `Play 01` / `Stop 01` | `Edit 01` |
 | Row 3 | — | — | `-` / `Tie` / note names |
 
-Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
+Row 1 is the same on every screen — position and length left, tempo hard right — because the clock and the length are global; the position is the playhead, or the cursor while editing. It always counts **eighths**, so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`5/16.` sits between 5 and 6). Row 3 shows the step's contents: `-` for a rest, `Tie` for a tie, or the note names; while keys are held it shows the chord being built instead. One-second confirmations take that row too.
 
 ## Wiring
 
@@ -142,7 +150,7 @@ arduino-cli compile --fqbn arduino:renesas_uno:minima .
 arduino-cli upload -p /dev/cu.usbmodemXXXX --fqbn arduino:renesas_uno:minima .
 ```
 
-Build with `-DLOONO_SELFTEST` for a version that runs the step, gate, tie, length and pot assertions over USB serial at 9600 baud instead of operating normally. It repeats from `loop()`, so the output can't be missed by opening the port late:
+Build with `-DLOONO_SELFTEST` for a version that runs the step, gate, tie, resolution, length and pot assertions over USB serial at 9600 baud instead of operating normally. It repeats from `loop()`, so the output can't be missed by opening the port late:
 
 ```
 arduino-cli compile --fqbn arduino:renesas_uno:minima \
@@ -152,4 +160,4 @@ arduino-cli compile --fqbn arduino:renesas_uno:minima \
 Two rules the code is built around, both from a previous build that was abandoned over MIDI latency and notes landing off-grid:
 
 - **MIDI first, always.** MIDI is read and forwarded before any display or LED work in the loop, and never blocked — no `delay()` outside `setup()`.
-- **Never redraw the OLED on the step path.** A full 128×64 frame over I2C costs ~25 ms against a 188 ms step at 160 BPM, so redraws are throttled and skipped near a step boundary.
+- **Never redraw the OLED on the step path.** A full 128×64 frame over I2C costs ~25 ms against a 94 ms slot at 160 BPM, so redraws are throttled and skipped near a step boundary.

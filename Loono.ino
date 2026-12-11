@@ -1,4 +1,4 @@
-// Loono — MIDI channel router + 4-lane 64-step sequencer
+// Loono — MIDI channel router + 4-lane sequencer, 1/8 or 1/16 per lane
 // Board: Arduino Uno R4 Minima
 // Behavior spec: see README.md (that doc is the contract, this follows it)
 //
