@@ -410,11 +410,36 @@ void readMidi() {
 }
 
 void handleButton(uint8_t i) {
-  // Clear-all is live whenever the active lane is a sequencer, running or not,
-  // so a bad pattern can be wiped without stopping.
-  if (i == 7 && chans[active].sequencer) {
-    clearChannel(active);
-    toast("Clear");
+  // Row 2 is the same four jobs in every mode: transport, edit in/out,
+  // resolution, clear-all. Nothing here depends on editing or playing, so it
+  // runs ahead of the mode branches.
+  if (i >= NUM_CH) {
+    switch (i) {
+      case 4:
+        // Playing while the cursor is live would be two readouts fighting over
+        // one screen and keys that record instead of pass, so Play leaves the
+        // editor — D7 arms it again.
+        if (playing) {
+          stopClock();
+        } else {
+          if (editing) exitEdit();
+          startClock();
+        }
+        break;
+      case 5:
+        if (editing) exitEdit();
+        else if (chans[active].sequencer) enterEdit();
+        break;
+      case 6:
+        if (chans[active].sequencer) setResolution(!chans[active].sixteenth);
+        break;
+      case 7:
+        if (chans[active].sequencer) {
+          clearChannel(active);
+          toast("Clear");
+        }
+        break;
+    }
     return;
   }
 
@@ -422,24 +447,16 @@ void handleButton(uint8_t i) {
     switch (i) {
       case 0: moveCursor(-1); break;
       case 1: moveCursor(1); break;
-      case 2: writeStep(STEP_REST); break;   // skip
-      case 3: writeStep(STEP_TIE); break;    // tie
-      case 5: exitEdit(); break;
-      case 6: setResolution(!chans[active].sixteenth); break;
+      case 2: writeStep(STEP_REST); break;  // skip
+      case 3: writeStep(STEP_TIE); break;   // tie
     }
     return;
   }
 
-  if (i < NUM_CH) {
-    if (i == active) {
-      setChannelMode(active, !chans[active].sequencer);
-    } else {
-      setActive(i);
-    }
-  } else if (i == 4) {
-    playing ? stopClock() : startClock();  // global, live in every mode
-  } else if (i == 5 && chans[active].sequencer) {
-    enterEdit();
+  if (i == active) {
+    setChannelMode(active, !chans[active].sequencer);
+  } else {
+    setActive(i);
   }
 }
 

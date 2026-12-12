@@ -48,7 +48,7 @@ Buttons are two rows of four: `D2`–`D5` on top, `D6`–`D9` beneath.
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | — | — | — |
+| Play / Stop | Edit (lane only) | 1/8 ↔ 1/16 (lane only) | Clear all (lane only) |
 
 Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's how a lane is created. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
 
@@ -60,7 +60,7 @@ Press a channel button to select it. Press the button of the channel that's *alr
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | Edit (arm) | — | Clear all |
+| Play / Stop | Edit (arm) | 1/8 ↔ 1/16 | Clear all |
 
 Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests every stored slot of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 
@@ -76,6 +76,8 @@ Arming edit stops the clock and puts the cursor on step 1.
 |---|---|---|---|
 | Play / Stop | Exit edit | 1/8 ↔ 1/16 | Clear all |
 
+Row 2 never changes job: `D6` is always the transport, `D7` always moves between the lane and its editor, `D8` always flips the lane's resolution, `D9` always clears it. The three lane buttons do nothing while a standard channel is active, since there's no lane to act on. Pressing Play from the editor leaves edit mode first — the cursor and the playhead don't share the screen — so hitting `D6` then `D7` auditions the lane and arms it again.
+
 Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
 To record: hold the keys you want and release them all. The chord commits to the cursor and the cursor advances. The first 4 notes pressed are stored; any held beyond that sound but aren't recorded. Each note keeps the velocity it was played at. **Skip** writes a rest and advances, **Tie** writes a sustain and advances, **Prev/Next** move without writing. Clear all flashes `Clear` across the whole screen for a second.
@@ -89,7 +91,7 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 toggles the active lane between 1/8 and 1/16 notes**, live, while editing. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, bottom of the right column, which is why the toggle needs no confirmation of its own.
+**D8 toggles the active lane between 1/8 and 1/16 notes**, live, in both sequencer and edit mode. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Both lane screens show which, bottom of the right column, which is why the toggle needs no confirmation of its own.
 
 Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
