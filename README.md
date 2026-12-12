@@ -91,7 +91,7 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 cycles the active lane's resolution**, live, in every mode: 1/4 → 1/8 → 1/16 → 1/4. It's per lane — a 1/4 pad, a 1/8 bassline and a 1/16 hat all run together on the one clock. Every screen names the current one at the bottom of the right column (`4th`, `8th`, `16th`), which is why the cycle needs no confirmation of its own. Lanes boot on 1/8.
+**D8 cycles the active lane's resolution**, live, in every mode: 1/4 → 1/8 → 1/16 → 1/4. It's per lane — a 1/4 pad, a 1/8 bassline and a 1/16 hat all run together on the one clock. Every screen names the current one at the bottom of the right column (`4th`, `8th`, `16th`), and each press also flashes the new one across the panel — a three-way cycle can't be read off the press itself the way a toggle can. Lanes boot on 1/8.
 
 Underneath, every lane is stored on one global 1/16 grid — 128 slots. A step just owns as many slots as its resolution needs: 4 for a quarter, 2 for an eighth, 1 for a sixteenth. The slots past the first take an **auto-tie** so the chord sustains across them; a rest or tie repeats through them. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in every direction: move a 1/4 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
@@ -125,12 +125,13 @@ Two columns. The left one holds the single number you actually read while playin
 | Left, size 4 | `C01` | `05` running, `S-` stopped | `05.` |
 | Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `4th` | `100` / `L16` / `16th` |
 | Gap, size 1 | — | — | `-` / `Tie` / note names |
+| Event | `Clear`, `8th` … centred, size 3, 0.66 s | | |
 
 The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6). A stopped lane has no playhead, so it reads `S-`; edit always shows its number, because that one is the cursor and the clock is stopped there anyway.
 
 The right column is tempo, length and resolution (`4th`, `8th` or `16th`), each right-aligned with 3 px off the glass edge, spread over the full height: tempo on the top edge, length centred, resolution on the bottom. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The rows sit in the same places in every mode, so nothing shifts as you change screens. The edit contents take the gap above the bottom row: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
 
-**Clear takes the whole panel**, flashing one centred word for a second before the screen goes back to what it was showing. Nothing else needs a flash: `S-` turning into a moving number *is* the Play, the number turning back into `S-` is the Stop, and a resolution change is visible in the right column where it lands.
+**Events take the whole panel**, flashing one centred word for two thirds of a second before the screen goes back to what it was showing: `Clear` on a wipe, `4th` / `8th` / `16th` on a resolution press. Play and Stop need no flash — `S-` turning into a moving number *is* the Play, and the number turning back into `S-` is the Stop.
 
 ## Wiring
 

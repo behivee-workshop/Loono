@@ -70,7 +70,8 @@ Adafruit_NeoPixel pixels(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 // How long an audition of a step rings when you arrive on it, and how long a
 // "cleared" confirmation stays on screen. Both tuning values.
 #define PREVIEW_US 350000
-#define TOAST_US 1000000
+#define TOAST_US 666000  // ~2/3 second: long enough to read, short enough
+                         // not to sit on top of the lane you're editing
 
 enum StepType : uint8_t { STEP_REST, STEP_CHORD, STEP_TIE };
 
@@ -286,18 +287,26 @@ void moveCursor(int8_t delta) {
   displayDirty = true;
 }
 
+// What the right column and the toast both call the current resolution.
+const char *resName() {
+  uint8_t n = chans[active].slots;
+  return (n == 1) ? "16th" : (n == 2) ? "8th" : "4th";
+}
+
 // Per lane, and live while editing. A coarser lane can only sit on its own
 // beats, so the cursor snaps back onto the step it was inside.
 void setResolution(uint8_t slots) {
   chans[active].slots = slots;
   editCursor -= editCursor % slots;
-  displayDirty = true;  // the right column already names it; no flash needed
+  displayDirty = true;
 }
 
-// One button, three resolutions: 1/4 -> 1/8 -> 1/16 -> 1/4.
+// One button, three resolutions: 1/4 -> 1/8 -> 1/16 -> 1/4. Three states can't
+// be read off one press the way a toggle can, so the new one is flashed.
 void cycleResolution() {
   uint8_t n = chans[active].slots;
   setResolution(n == 4 ? 2 : n == 2 ? 1 : 4);
+  toast(resName());
 }
 
 void exitEdit() {
@@ -627,10 +636,8 @@ void drawSettingsColumn() {
   display.setTextSize(2);
   printRightNum2(SET_Y1, bpm, 0);
   printRightNum2(SET_Y2, patLen, 'L');
-  uint8_t n = chans[active].slots;
-  if (n == 1)      printRight2(SET_Y3, "16th", 4);
-  else if (n == 2) printRight2(SET_Y3, "8th", 3);
-  else             printRight2(SET_Y3, "4th", 3);
+  const char *r = resName();
+  printRight2(SET_Y3, r, strlen(r));
 }
 
 void printNoteName(uint8_t note) {
