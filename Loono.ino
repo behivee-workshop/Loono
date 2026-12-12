@@ -427,11 +427,19 @@ void handleButton(uint8_t i) {
         }
         break;
       case 5:
-        if (editing) exitEdit();
-        else if (chans[active].sequencer) enterEdit();
+        // From standard, Edit is also how a lane gets made: there's nothing to
+        // edit yet, so the channel is flipped to sequencer on the way in.
+        if (editing) {
+          exitEdit();
+        } else {
+          setChannelMode(active, true);
+          enterEdit();
+        }
         break;
       case 6:
-        if (chans[active].sequencer) setResolution(!chans[active].sixteenth);
+        // Live on a standard channel too — the right column names the setting
+        // in every mode, so it's the lane's resolution set in advance.
+        setResolution(!chans[active].sixteenth);
         break;
       case 7:
         if (chans[active].sequencer) {

@@ -48,9 +48,9 @@ Buttons are two rows of four: `D2`–`D5` on top, `D6`–`D9` beneath.
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | Edit (lane only) | 1/8 ↔ 1/16 (lane only) | Clear all (lane only) |
+| Play / Stop | Edit (makes the lane) | 1/8 ↔ 1/16 | Clear all (lane only) |
 
-Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's how a lane is created. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
+Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's one way to make a lane; `D7` is the other, flipping the channel and dropping straight into the editor. `D8` works here too: the right column names the resolution in every mode, so a lane can be set to 1/16 before it holds anything. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
 
 ### Sequencer
 
@@ -76,7 +76,7 @@ Arming edit stops the clock and puts the cursor on step 1.
 |---|---|---|---|
 | Play / Stop | Exit edit | 1/8 ↔ 1/16 | Clear all |
 
-Row 2 never changes job: `D6` is always the transport, `D7` always moves between the lane and its editor, `D8` always flips the lane's resolution, `D9` always clears it. The three lane buttons do nothing while a standard channel is active, since there's no lane to act on. Pressing Play from the editor leaves edit mode first — the cursor and the playhead don't share the screen — so hitting `D6` then `D7` auditions the lane and arms it again.
+Row 2 never changes job: `D6` is always the transport, `D7` always moves between the lane and its editor, `D8` always flips the lane's resolution, `D9` always clears it. From standard, `D7` makes the lane on its way in; only `D9` sits idle there, having nothing to clear. Pressing Play from the editor leaves edit mode first — the cursor and the playhead don't share the screen — so hitting `D6` then `D7` auditions the lane and arms it again.
 
 Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
