@@ -23,10 +23,10 @@ Each of the four channels sits in one of three modes:
 | Mode | The channel | LED |
 |---|---|---|
 | **Standard** | passes Keylab notes straight through on its MIDI channel | green when active, off when not |
-| **Sequencer** | plays its own recorded lane on the shared clock; live keys don't pass through | violet when active, dim violet when not |
+| **Sequencer** | plays its own recorded lane on the shared clock; live keys pass through while the clock is stopped, and are ignored while it runs | violet when active, dim violet when not |
 | **Edit** | a sub-mode of sequencer: keys sound *and* record into the lane | orange |
 
-A channel is sequenced or played, never both. Colour carries the mode, so the screen never names it.
+A channel is sequenced or played, never both at once — a running lane is deaf to the keyboard, a stopped one plays it. Colour carries the mode, so the screen never names it.
 
 Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**. Resolution is *not*: each lane runs 1/4, 1/8 or 1/16 notes independently, against that one grid.
 
@@ -62,6 +62,8 @@ Press a channel button to select it. Press the button of the channel that's *alr
 |---|---|---|---|
 | Play / Stop | Edit (arm) | 1/4 → 1/8 → 1/16 | Clear all |
 
+**A stopped lane still plays the keyboard.** It's the same passthrough a standard channel gives you, on the same synth the lane will drive — so a melody can be found on the keys and then recorded into the lane without changing modes. Press Play and the keys go quiet: the lane has the channel. (A key held across that transition gets an All Notes Off, so it can't strand itself on a channel that no longer forwards note-offs.)
+
 Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests every stored slot of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 
 ### Edit
@@ -87,7 +89,8 @@ Writing the *last* step of the pattern leaves edit mode on its own, so a lane fi
 Editing is audible, which is what makes a lane reviewable:
 
 - Keys sound on the channel as you press them, so you hear what you're about to record.
-- *Arriving* on a step — by arrow, or by the auto-advance after a commit, skip or tie — sounds whatever that step already holds. Walk the arrows to audition a lane, stop on a step you don't like, play new keys over it.
+- **The arrows** audition: arriving on a step by `D2`/`D3` sounds whatever it already holds. Walk the arrows to review a lane, stop on a step you don't like, play new keys over it.
+- **The auto-advance doesn't.** After a commit, skip or tie the cursor hops to the next step in silence. You've just decided what the step you left holds; hearing the next step's old contents on top of that only fights the phrase you're playing in.
 
 ### Resolution
 

@@ -225,6 +225,9 @@ void fireStep() {
 
 void startClock() {
   playing = true;
+  // A key held across this would never get its note off forwarded, because a
+  // running lane doesn't pass live notes. Same reasoning as setChannelMode.
+  if (chans[active].sequencer) MIDI.sendControlChange(123, 0, active + 1);
   stepStart = micros();
   fireStep();
   displayDirty = true;
@@ -278,12 +281,15 @@ void setPatLen(uint8_t n) {
   displayDirty = true;
 }
 
-void moveCursor(int8_t delta) {
+// preview = false for the hop after a write: you've just decided what that
+// step holds, so hearing the *next* step's old contents only gets in the way of
+// playing the next thing in.
+void moveCursor(int8_t delta, bool preview) {
   uint8_t len = slotLen();
   editCursor = (editCursor + len + delta * stride()) % len;
   editCursor -= editCursor % stride();  // a length not divisible by the stride
                                         // wraps off-grid; snap back on
-  previewStep();
+  if (preview) previewStep();
   displayDirty = true;
 }
 
@@ -321,7 +327,7 @@ void exitEdit() {
 // arrows still wrap, so the cursor can be walked back round on purpose.
 void advanceAfterWrite() {
   if (editCursor + stride() >= slotLen()) exitEdit();
-  else moveCursor(1);
+  else moveCursor(1, false);
 }
 
 // The slots a step covers past its first belong to the note just written: a
@@ -387,10 +393,12 @@ void noteOn(uint8_t note, uint8_t vel) {
       displayDirty = true;
     }
     MIDI.sendNoteOn(note, vel, active + 1);  // audition: hear what you record
-  } else if (!chans[active].sequencer) {
+  } else if (!chans[active].sequencer || !playing) {
+    // A stopped lane has nothing to collide with, so it passes live keys like
+    // a standard channel — that's how you find the melody before recording it.
     MIDI.sendNoteOn(note, vel, active + 1);
   }
-  // sequencer mode, not editing: a channel is sequenced or played, never both
+  // a running lane stays silent to the keyboard: sequenced or played, never both
 }
 
 void noteOff(uint8_t note) {
@@ -403,7 +411,7 @@ void noteOff(uint8_t note) {
       if (keyHeld[recNotes[i]]) return;  // chord still being held
     }
     commitChord();
-  } else if (!chans[active].sequencer) {
+  } else if (!chans[active].sequencer || !playing) {
     // Uses whichever channel is active right now — this is what lets a held
     // note keep sounding on the channel you switched away from.
     MIDI.sendNoteOff(note, 0, active + 1);
@@ -471,8 +479,8 @@ void handleButton(uint8_t i) {
 
   if (editing) {
     switch (i) {
-      case 0: moveCursor(-1); break;
-      case 1: moveCursor(1); break;
+      case 0: moveCursor(-1, true); break;
+      case 1: moveCursor(1, true); break;
       case 2: writeStep(STEP_REST); break;  // skip
       case 3: writeStep(STEP_TIE); break;   // tie
     }
@@ -838,6 +846,24 @@ void selftest() {
   chans[0].slots = 2;
   editing = true;
 
+  // Arrows audition the step they land on; the hop after a write does not.
+  clearChannel(0);
+  chans[0].slots = 2;
+  editing = true;
+  chans[0].steps[2].type = STEP_CHORD;
+  chans[0].steps[2].count = 2;
+  chans[0].steps[2].notes[0] = 60;
+  chans[0].steps[2].notes[1] = 64;
+  editCursor = 0;
+  writeStep(STEP_REST);  // lands on slot 2 by auto-advance
+  stCheck("write advance is silent", chans[0].soundCount, 0);
+  stCheck("write advance landed", editCursor, 2);
+  moveCursor(-1, true);
+  moveCursor(1, true);  // arrive on the same step by arrow
+  stCheck("arrow auditions the step", chans[0].soundCount, 2);
+  stopSounding(0);
+  editing = true;
+
   // Length windows playback and the cursor without erasing anything past it.
   clearChannel(0);
   patLen = 16;
@@ -845,7 +871,7 @@ void selftest() {
   chans[0].steps[40].type = STEP_CHORD;  // outside the window
   chans[0].steps[40].count = 1;
   chans[0].steps[40].notes[0] = 72;
-  moveCursor(1);
+  moveCursor(1, true);
   stCheck("cursor wraps at length", editCursor, 0);
   editCursor = 12;
   setPatLen(8);          // no-op, cursor must stay put
