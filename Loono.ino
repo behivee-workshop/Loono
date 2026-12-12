@@ -442,10 +442,10 @@ void handleButton(uint8_t i) {
         setResolution(!chans[active].sixteenth);
         break;
       case 7:
-        if (chans[active].sequencer) {
-          clearChannel(active);
-          toast("Clear");
-        }
+        // Live on a standard channel too: the lane's steps are still stored
+        // there, so this is how you wipe one before flipping back into it.
+        clearChannel(active);
+        toast("Clear");
         break;
     }
     return;
