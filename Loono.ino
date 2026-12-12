@@ -1,4 +1,4 @@
-// Loono — MIDI channel router + 4-lane sequencer, 1/8 or 1/16 per lane
+// Loono — MIDI channel router + 4-lane sequencer, 1/4, 1/8 or 1/16 per lane
 // Board: Arduino Uno R4 Minima
 // Behavior spec: see README.md (that doc is the contract, this follows it)
 //
@@ -83,7 +83,7 @@ struct Step {
 
 struct Channel {
   bool sequencer;
-  bool sixteenth;                  // false = 1/8 lane, writes slots in pairs
+  uint8_t slots;                   // 1/16 slots per step: 4 = 1/4, 2 = 1/8, 1 = 1/16
   Step steps[NUM_STEPS];
   uint8_t soundCount;              // notes currently ringing from this lane
   uint8_t soundNotes[MAX_CHORD];
@@ -139,7 +139,7 @@ uint32_t stepUs() { return 15000000UL / bpm; }
 
 // Slots in the playing window, and how far the edit cursor jumps per press.
 uint8_t slotLen() { return patLen * 2; }
-uint8_t stride() { return chans[active].sixteenth ? 1 : 2; }
+uint8_t stride() { return chans[active].slots; }
 
 uint32_t gateUs() {
   uint8_t pct = (bpm >= GATE_SPLIT_BPM) ? GATE_PCT_FAST : GATE_PCT_SLOW;
@@ -280,16 +280,24 @@ void setPatLen(uint8_t n) {
 void moveCursor(int8_t delta) {
   uint8_t len = slotLen();
   editCursor = (editCursor + len + delta * stride()) % len;
+  editCursor -= editCursor % stride();  // a length not divisible by the stride
+                                        // wraps off-grid; snap back on
   previewStep();
   displayDirty = true;
 }
 
-// Per lane, and live while editing. A 1/8 lane can only sit on on-beat slots,
-// so dropping back to 1/8 snaps the cursor down to the eighth it was inside.
-void setResolution(bool sixteenth) {
-  chans[active].sixteenth = sixteenth;
-  if (!sixteenth) editCursor &= ~1;
+// Per lane, and live while editing. A coarser lane can only sit on its own
+// beats, so the cursor snaps back onto the step it was inside.
+void setResolution(uint8_t slots) {
+  chans[active].slots = slots;
+  editCursor -= editCursor % slots;
   displayDirty = true;  // the right column already names it; no flash needed
+}
+
+// One button, three resolutions: 1/4 -> 1/8 -> 1/16 -> 1/4.
+void cycleResolution() {
+  uint8_t n = chans[active].slots;
+  setResolution(n == 4 ? 2 : n == 2 ? 1 : 4);
 }
 
 void exitEdit() {
@@ -307,21 +315,22 @@ void advanceAfterWrite() {
   else moveCursor(1);
 }
 
-// On a 1/8 lane the off-beat slot belongs to the note just written: a chord
-// sustains into it as a tie, a rest or tie repeats. That is what makes the
-// 1/16 grid invisible until the lane is switched to it.
-void fillOffBeat(uint8_t type) {
-  if (chans[active].sixteenth) return;
-  Step &off = chans[active].steps[editCursor | 1];
-  off.type = (type == STEP_CHORD) ? STEP_TIE : type;
-  off.count = 0;
+// The slots a step covers past its first belong to the note just written: a
+// chord sustains into them as ties, a rest or tie repeats. That is what makes
+// the 1/16 grid invisible until the lane is switched onto it.
+void fillTail(uint8_t type) {
+  for (uint8_t j = 1; j < chans[active].slots; j++) {
+    Step &tail = chans[active].steps[editCursor + j];
+    tail.type = (type == STEP_CHORD) ? STEP_TIE : type;
+    tail.count = 0;
+  }
 }
 
 void writeStep(uint8_t type) {
   Step &s = chans[active].steps[editCursor];
   s.type = type;
   s.count = 0;
-  fillOffBeat(type);
+  fillTail(type);
   advanceAfterWrite();
 }
 
@@ -334,7 +343,7 @@ void commitChord() {
     s.vels[i] = recVels[i];
   }
   recCount = 0;
-  fillOffBeat(STEP_CHORD);
+  fillTail(STEP_CHORD);
   advanceAfterWrite();
 }
 
@@ -439,7 +448,7 @@ void handleButton(uint8_t i) {
       case 6:
         // Live on a standard channel too — the right column names the setting
         // in every mode, so it's the lane's resolution set in advance.
-        setResolution(!chans[active].sixteenth);
+        cycleResolution();
         break;
       case 7:
         // Live on a standard channel too: the lane's steps are still stored
@@ -593,7 +602,7 @@ void drawBigColumn() {
   } else {
     uint8_t slot = editing ? editCursor : playStep;
     printNum2(slot / 2 + 1);
-    if ((slot & 1) && chans[active].sixteenth) display.print('.');
+    if ((slot & 1) && chans[active].slots == 1) display.print('.');
   }
 }
 
@@ -618,8 +627,10 @@ void drawSettingsColumn() {
   display.setTextSize(2);
   printRightNum2(SET_Y1, bpm, 0);
   printRightNum2(SET_Y2, patLen, 'L');
-  if (chans[active].sixteenth) printRight2(SET_Y3, "16th", 4);
-  else                         printRight2(SET_Y3, "8th", 3);
+  uint8_t n = chans[active].slots;
+  if (n == 1)      printRight2(SET_Y3, "16th", 4);
+  else if (n == 2) printRight2(SET_Y3, "8th", 3);
+  else             printRight2(SET_Y3, "4th", 3);
 }
 
 void printNoteName(uint8_t note) {
@@ -710,11 +721,19 @@ void selftest() {
 
   patLen = 16;
   stCheck("16 eighths is 32 slots", slotLen(), 32);
-  chans[0].sixteenth = false;
+  chans[0].slots = 2;
   stCheck("eighth lane strides 2", stride(), 2);
-  chans[0].sixteenth = true;
+  chans[0].slots = 1;
   stCheck("sixteenth lane strides 1", stride(), 1);
-  chans[0].sixteenth = false;
+  chans[0].slots = 4;
+  stCheck("quarter lane strides 4", stride(), 4);
+  cycleResolution();
+  stCheck("cycle 1/4 goes to 1/8", stride(), 2);
+  cycleResolution();
+  stCheck("cycle 1/8 goes to 1/16", stride(), 1);
+  cycleResolution();
+  stCheck("cycle 1/16 wraps to 1/4", stride(), 4);
+  chans[0].slots = 2;
 
   clearChannel(0);
   stCheck("cleared step is rest", chans[0].steps[3].type, STEP_REST);
@@ -779,7 +798,7 @@ void selftest() {
 
   // A 1/16 lane owns each slot outright: no auto-tie, cursor walks by one.
   clearChannel(0);
-  chans[0].sixteenth = true;
+  chans[0].slots = 1;
   editCursor = 0;
   recCount = 0;
   memset(keyHeld, 0, sizeof(keyHeld));
@@ -789,10 +808,27 @@ void selftest() {
   // Writing the off-beat, then dropping to 1/8, snaps onto its own eighth.
   writeStep(STEP_TIE);
   editCursor = 5;
-  setResolution(false);
+  setResolution(2);
   stCheck("drop to 1/8 snaps even", editCursor, 4);
   stCheck("off-beat note survives", chans[0].steps[1].type, STEP_TIE);
-  chans[0].sixteenth = false;
+  editCursor = 6;
+  setResolution(4);
+  stCheck("drop to 1/4 snaps to four", editCursor, 4);
+  chans[0].slots = 2;
+  editing = true;
+
+  // A 1/4 step owns four slots: three auto-ties behind it, cursor jumps four.
+  clearChannel(0);
+  chans[0].slots = 4;
+  editCursor = 0;
+  recCount = 0;
+  memset(keyHeld, 0, sizeof(keyHeld));
+  noteOn(60, 100); noteOff(60);
+  stCheck("quarter ties slot 1", chans[0].steps[1].type, STEP_TIE);
+  stCheck("quarter ties slot 3", chans[0].steps[3].type, STEP_TIE);
+  stCheck("quarter leaves slot 4", chans[0].steps[4].type, STEP_REST);
+  stCheck("quarter cursor jumps 4", editCursor, 4);
+  chans[0].slots = 2;
   editing = true;
 
   // Length windows playback and the cursor without erasing anything past it.
@@ -844,7 +880,7 @@ void selftest() {
   editing = false;
   clearChannel(0);
   chans[0].sequencer = false;
-  chans[0].sixteenth = false;
+  chans[0].slots = 2;
   editCursor = 0;
   toastMsg = nullptr;
   playStep = 0;
@@ -868,6 +904,7 @@ void setup() {
 
   for (uint8_t c = 0; c < NUM_CH; c++) {
     chans[c].sequencer = false;  // boot: all standard, ch1 active, clock stopped
+    chans[c].slots = 2;          // every lane starts on eighths
     clearChannel(c);
   }
 

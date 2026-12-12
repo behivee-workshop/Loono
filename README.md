@@ -28,7 +28,7 @@ Each of the four channels sits in one of three modes:
 
 A channel is sequenced or played, never both. Colour carries the mode, so the screen never names it.
 
-Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**. Resolution is *not*: each lane runs 1/8 or 1/16 notes independently, against that one grid.
+Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**. Resolution is *not*: each lane runs 1/4, 1/8 or 1/16 notes independently, against that one grid.
 
 Remapping happens per message, using whichever channel is active at that moment. Hold a key, switch channels, and the note-off lands on the new channel — so the held note sustains by itself on the channel you left. That quirk is deliberate. To stop it stranding a note, switching *into* a standard-mode channel sends All Notes Off on it first; switching into a sequencer channel skips that, so it never cuts a tie the lane is legitimately holding.
 
@@ -48,9 +48,9 @@ Buttons are two rows of four: `D2`–`D5` on top, `D6`–`D9` beneath.
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | Edit (makes the lane) | 1/8 ↔ 1/16 | Clear all |
+| Play / Stop | Edit (makes the lane) | Type: 1/4 → 1/8 → 1/16 | Clear all |
 
-Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's one way to make a lane; `D7` is the other, flipping the channel and dropping straight into the editor. `D8` works here too: the right column names the resolution in every mode, so a lane can be set to 1/16 before it holds anything. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
+Press a channel button to select it. Press the button of the channel that's *already* active and it flips into sequencer mode — that's one way to make a lane; `D7` is the other, flipping the channel and dropping straight into the editor. `D8` works here too: the right column names the resolution in every mode, so a lane can be set before it holds anything. Play/Stop is global and live in every mode, so lanes start and stop without leaving the channel you're playing on.
 
 ### Sequencer
 
@@ -60,7 +60,7 @@ Press a channel button to select it. Press the button of the channel that's *alr
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | Edit (arm) | 1/8 ↔ 1/16 | Clear all |
+| Play / Stop | Edit (arm) | 1/4 → 1/8 → 1/16 | Clear all |
 
 Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests every stored slot of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 
@@ -74,9 +74,9 @@ Arming edit stops the clock and puts the cursor on step 1.
 
 | D6 | D7 | D8 | D9 |
 |---|---|---|---|
-| Play / Stop | Exit edit | 1/8 ↔ 1/16 | Clear all |
+| Play / Stop | Exit edit | 1/4 → 1/8 → 1/16 | Clear all |
 
-Row 2 never changes job: `D6` is always the transport, `D7` always moves between the lane and its editor, `D8` always flips the lane's resolution, `D9` always clears it. From standard, `D7` makes the lane on its way in, and `D8`/`D9` act on the lane's stored contents even while the channel is passing live keys — a lane can be set to 1/16 and wiped before you ever flip into it. Pressing Play from the editor leaves edit mode first — the cursor and the playhead don't share the screen — so hitting `D6` then `D7` auditions the lane and arms it again.
+Row 2 never changes job: `D6` is always the transport, `D7` always moves between the lane and its editor, `D8` always cycles the lane's resolution, `D9` always clears it. From standard, `D7` makes the lane on its way in, and `D8`/`D9` act on the lane's stored contents even while the channel is passing live keys — a lane can be set to 1/16 and wiped before you ever flip into it. Pressing Play from the editor leaves edit mode first — the cursor and the playhead don't share the screen — so hitting `D6` then `D7` auditions the lane and arms it again.
 
 Each step holds a **chord** (up to 4 notes), a **rest**, or a **tie** that sustains whatever the last chord was. A tie on step 1 has nothing before it, so it plays as a rest.
 
@@ -91,11 +91,11 @@ Editing is audible, which is what makes a lane reviewable:
 
 ### Resolution
 
-**D8 toggles the active lane between 1/8 and 1/16 notes**, live, in every mode. It's per lane: a 1/8 bassline and a 1/16 hat can run together. Every screen shows which, bottom of the right column, which is why the toggle needs no confirmation of its own.
+**D8 cycles the active lane's resolution**, live, in every mode: 1/4 → 1/8 → 1/16 → 1/4. It's per lane — a 1/4 pad, a 1/8 bassline and a 1/16 hat all run together on the one clock. Every screen names the current one at the bottom of the right column (`4th`, `8th`, `16th`), which is why the cycle needs no confirmation of its own. Lanes boot on 1/8.
 
-Underneath, every lane is stored on one global 1/16 grid — 128 slots. A 1/8 lane just writes two slots at a time, the off-beat taking an **auto-tie** so the chord sustains across the pair; a rest or tie fills both. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in both directions: flip a 1/8 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
+Underneath, every lane is stored on one global 1/16 grid — 128 slots. A step just owns as many slots as its resolution needs: 4 for a quarter, 2 for an eighth, 1 for a sixteenth. The slots past the first take an **auto-tie** so the chord sustains across them; a rest or tie repeats through them. That's what keeps the finer grid invisible until you switch onto it, and it's why switching is free in every direction: move a 1/4 lane to 1/16 and the auto-ties are already there, waiting to be overwritten with the notes that go between the beats.
 
-Flipping back to 1/8 doesn't erase anything — off-beat notes keep playing, the cursor just stops landing on them. Writing over the eighth they sit inside is what replaces them.
+Going coarser doesn't erase anything — notes on slots the cursor no longer lands on keep playing. Writing over the step they sit inside is what replaces them. The cursor snaps back onto the step it was inside, so it never strands itself off-grid.
 
 ### Tempo and pattern length
 
@@ -123,12 +123,12 @@ Two columns. The left one holds the single number you actually read while playin
 | | Standard | Sequencer | Edit |
 |---|---|---|---|
 | Left, size 4 | `C01` | `05` running, `S-` stopped | `05.` |
-| Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `16th` | `100` / `L16` / `16th` |
+| Right, size 2 | `100` / `L16` / `8th` | `100` / `L16` / `4th` | `100` / `L16` / `16th` |
 | Gap, size 1 | — | — | `-` / `Tie` / note names |
 
 The left column is the **channel** on a played screen and the **step** on a lane screen — the playhead in sequencer, the cursor in edit. Step counts eighths so all four lanes read against one grid; on a 1/16 lane the off-beat gets a dot (`05.` sits between 5 and 6). A stopped lane has no playhead, so it reads `S-`; edit always shows its number, because that one is the cursor and the clock is stopped there anyway.
 
-The right column is tempo, length and resolution, each right-aligned with 3 px off the glass edge, spread over the full height: tempo on the top edge, length centred, resolution on the bottom. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The rows sit in the same places in every mode, so nothing shifts as you change screens. The edit contents take the gap above the bottom row: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
+The right column is tempo, length and resolution (`4th`, `8th` or `16th`), each right-aligned with 3 px off the glass edge, spread over the full height: tempo on the top edge, length centred, resolution on the bottom. Length wears an `L` so `L16` can't be misread as `16th` sitting under it. The rows sit in the same places in every mode, so nothing shifts as you change screens. The edit contents take the gap above the bottom row: `-` for a rest, `Tie` for a tie, or the note names — while keys are held it shows the chord being built instead.
 
 **Clear takes the whole panel**, flashing one centred word for a second before the screen goes back to what it was showing. Nothing else needs a flash: `S-` turning into a moving number *is* the Play, the number turning back into `S-` is the Stop, and a resolution change is visible in the right column where it lands.
 
@@ -162,6 +162,8 @@ Build with `-DLOONO_SELFTEST` for a version that runs the step, gate, tie, resol
 arduino-cli compile --fqbn arduino:renesas_uno:minima \
   --build-property "compiler.cpp.extra_flags=-DLOONO_SELFTEST" .
 ```
+
+`upload` flashes whatever is in the sketch's build cache, and `--output-dir` doesn't isolate it — so a selftest compile leaves the test firmware there, and the next bare upload sends *that*, which sits on the splash forever. Always `compile --clean` immediately before flashing production, and check the size: production is ~64.6 KB, selftest ~63.7 KB.
 
 Two rules the code is built around, both from a previous build that was abandoned over MIDI latency and notes landing off-grid:
 
