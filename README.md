@@ -23,10 +23,10 @@ Each of the four channels sits in one of three modes:
 | Mode | The channel | LED |
 |---|---|---|
 | **Standard** | passes Keylab notes straight through on its MIDI channel | green when active, off when not |
-| **Sequencer** | plays its own recorded lane on the shared clock; live keys pass through while the clock is stopped, and are ignored while it runs | violet when active, dim violet when not |
+| **Sequencer** | plays its own recorded lane on the shared clock; live keys pass through whenever the lane isn't playing anything — clock stopped, or clock running on an empty lane — and are ignored once the lane has notes to play | violet when active, dim violet when not |
 | **Edit** | a sub-mode of sequencer: keys sound *and* record into the lane | orange |
 
-A channel is sequenced or played, never both at once — a running lane is deaf to the keyboard, a stopped one plays it. Colour carries the mode, so the screen never names it.
+A channel is sequenced or played, never both at once — a lane with notes on a running clock is deaf to the keyboard, an idle one plays it. Colour carries the mode, so the screen never names it.
 
 Two things are global, shared by all four lanes: the **clock** (one Play/Stop, one tempo — step 1 fires for every sequencer channel together) and the **pattern length**. Resolution is *not*: each lane runs 1/4, 1/8 or 1/16 notes independently, against that one grid.
 
@@ -62,7 +62,7 @@ Press a channel button to select it. Press the button of the channel that's *alr
 |---|---|---|---|
 | Play / Stop | Edit (arm) | 1/4 → 1/8 → 1/16 | Clear all |
 
-**A stopped lane still plays the keyboard.** It's the same passthrough a standard channel gives you, on the same synth the lane will drive — so a melody can be found on the keys and then recorded into the lane without changing modes. Press Play and the keys go quiet: the lane has the channel. (A key held across that transition gets an All Notes Off, so it can't strand itself on a channel that no longer forwards note-offs.)
+**An idle lane still plays the keyboard.** It's the same passthrough a standard channel gives you, on the same synth the lane will drive — so a melody can be found on the keys and then recorded into the lane without changing modes. A lane is idle when the clock is stopped, and also when the clock runs but the lane is empty: nothing is sounding, so nothing collides, and you can jam against the other lanes while this one waits to be written. The keys only go quiet once this lane has notes inside the pattern length and the clock is running — then the lane has the channel. (A key held across that transition gets an All Notes Off, so it can't strand itself on a channel that no longer forwards note-offs.)
 
 Stop rewinds to step 1, so the next Play always starts from the top of the pattern. Clear all stays live while the clock runs — a bad pattern can be wiped without stopping — and rests every stored slot of the active lane, not just the ones currently playing. Pressing the active channel's own button again takes the lane back to standard, cutting whatever it was sounding.
 

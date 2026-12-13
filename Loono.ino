@@ -154,6 +154,16 @@ uint8_t effectiveType(uint8_t c, uint8_t idx) {
   return t;
 }
 
+// Nothing to collide with if the playing window holds no chords: an empty lane
+// is silent whether the clock runs or not, so the keyboard can have it.
+bool laneEmpty(uint8_t c) {
+  uint8_t len = slotLen();
+  for (uint8_t i = 0; i < len; i++) {
+    if (chans[c].steps[i].type == STEP_CHORD) return false;
+  }
+  return true;
+}
+
 void stopSounding(uint8_t c) {
   for (uint8_t i = 0; i < chans[c].soundCount; i++) {
     MIDI.sendNoteOff(chans[c].soundNotes[i], 0, c + 1);
@@ -227,7 +237,7 @@ void startClock() {
   playing = true;
   // A key held across this would never get its note off forwarded, because a
   // running lane doesn't pass live notes. Same reasoning as setChannelMode.
-  if (chans[active].sequencer) MIDI.sendControlChange(123, 0, active + 1);
+  if (chans[active].sequencer && !laneEmpty(active)) MIDI.sendControlChange(123, 0, active + 1);
   stepStart = micros();
   fireStep();
   displayDirty = true;
@@ -381,6 +391,11 @@ void enterEdit() {
   displayDirty = true;
 }
 
+// The keyboard sounds unless a running lane would be playing over it.
+bool livePassthrough() {
+  return !chans[active].sequencer || !playing || laneEmpty(active);
+}
+
 void noteOn(uint8_t note, uint8_t vel) {
   if (editing) {
     if (!keyHeld[note]) {
@@ -393,9 +408,9 @@ void noteOn(uint8_t note, uint8_t vel) {
       displayDirty = true;
     }
     MIDI.sendNoteOn(note, vel, active + 1);  // audition: hear what you record
-  } else if (!chans[active].sequencer || !playing) {
-    // A stopped lane has nothing to collide with, so it passes live keys like
-    // a standard channel — that's how you find the melody before recording it.
+  } else if (livePassthrough()) {
+    // A stopped or empty lane has nothing to collide with, so it passes live
+    // keys like a standard channel — that's how you find the melody first.
     MIDI.sendNoteOn(note, vel, active + 1);
   }
   // a running lane stays silent to the keyboard: sequenced or played, never both
@@ -411,7 +426,7 @@ void noteOff(uint8_t note) {
       if (keyHeld[recNotes[i]]) return;  // chord still being held
     }
     commitChord();
-  } else if (!chans[active].sequencer || !playing) {
+  } else if (livePassthrough()) {
     // Uses whichever channel is active right now — this is what lets a held
     // note keep sounding on the channel you switched away from.
     MIDI.sendNoteOff(note, 0, active + 1);
@@ -862,6 +877,22 @@ void selftest() {
   moveCursor(1, true);  // arrive on the same step by arrow
   stCheck("arrow auditions the step", chans[0].soundCount, 2);
   stopSounding(0);
+  editing = true;
+
+  // An empty lane passes the keyboard through even with the clock running.
+  clearChannel(0);
+  editing = false;
+  active = 0;
+  chans[0].sequencer = true;
+  playing = true;
+  stCheck("empty playing lane passes keys", livePassthrough(), 1);
+  chans[0].steps[4].type = STEP_CHORD;
+  chans[0].steps[4].count = 1;
+  stCheck("lane with a chord is not empty", laneEmpty(0), 0);
+  stCheck("playing lane with notes stays silent", livePassthrough(), 0);
+  playing = false;
+  stCheck("stopped lane passes keys", livePassthrough(), 1);
+  clearChannel(0);
   editing = true;
 
   // Length windows playback and the cursor without erasing anything past it.
