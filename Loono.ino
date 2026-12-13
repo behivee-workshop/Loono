@@ -69,6 +69,10 @@ Adafruit_NeoPixel pixels(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 
 // How long an audition of a step rings when you arrive on it, and how long a
 // "cleared" confirmation stays on screen. Both tuning values.
+// Half-period of the pending-mute blink: ~3 Hz, fast enough to read as "not
+// yet" and slow enough not to strobe. Tuning value.
+#define BLINK_US 150000
+
 #define PREVIEW_US 350000
 #define TOAST_US 666000  // ~2/3 second: long enough to read, short enough
                          // not to sit on top of the lane you're editing
@@ -568,8 +572,9 @@ void readPots(uint32_t now) {
   }
 }
 
-void updateLeds() {
+void updateLeds(uint32_t now) {
   bool changed = false;
+  bool blank = (now / BLINK_US) & 1;  // the off half of the blink
   for (uint8_t c = 0; c < NUM_CH; c++) {
     uint32_t color;
     // Four states, one colour each; brightness says which one is in focus.
@@ -588,6 +593,9 @@ void updateLeds() {
             : s == 2 ? pixels.Color(3, 0, 0)
                      : pixels.Color(1, 0, 3);
     }
+    // A mute waiting for the downbeat already shows the colour it's heading
+    // for; blinking it is what says the lane hasn't got there yet.
+    if (blank && chans[c].muted != chans[c].muteLive) color = 0;
     if (color != ledCache[c]) {
       ledCache[c] = color;
       pixels.setPixelColor(c, color);
@@ -1071,6 +1079,6 @@ void loop() {
   }
 
   readPots(now);
-  updateLeds();
+  updateLeds(now);
   updateDisplay(now);
 }
