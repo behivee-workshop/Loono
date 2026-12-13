@@ -26,7 +26,7 @@ Every channel is a lane. There's no separate live mode to switch into: a lane th
 | **Red** | recorded lane | has notes inside the pattern length; once the clock runs, the lane has the channel and the keys go quiet |
 | **Blue** | muted | the lane is held out of the mix; the keyboard passes through again, as if it were empty |
 | **Orange** | editing | keys sound *and* record into the lane (only ever the channel you're on) |
-| **Blinking** | mute pending | the colour shown is the one the lane is heading for; it blinks at ~3 Hz until the downbeat makes it true |
+| **Blinking** | mute pending | the colour shown is the one the lane is heading for; it blinks at ~3 Hz until the downbeat makes it true. The blink runs bright on all four channels, active or not — the steady one is still the one in focus |
 
 **Brightness is focus, colour is state.** The active channel's LED is bright, the other three sit dim in the same colour — so one glance gives you which channel the keyboard is on *and* what all four lanes are doing.
 
@@ -56,7 +56,7 @@ Buttons are two rows of four: `D2`–`D5` on top, `D6`–`D9` beneath.
 
 **Row 1 is select-or-mute.** Press a channel that isn't active and it takes focus — the keyboard and the whole of row 2 now point at that lane. Press the channel that's *already* active and it toggles its own mute. One row, both jobs, and which one you get is decided by where you already are.
 
-**A mute lands on the downbeat.** Press it mid-bar and the LED changes at once, to the colour it's heading for, **blinking** at ~3 Hz until the change is live. The clock only obeys when the pattern wraps to step 1, so a lane coming back always comes back *from* its first step, downbeat included, instead of dropping in halfway through the phrase. The same goes for muting: the lane finishes the bar it's in. With the clock stopped there's no downbeat to wait for, so the mute takes effect immediately.
+**A mute lands on the downbeat.** Press it mid-bar and the LED changes at once, to the colour it's heading for, **blinking** at ~3 Hz until the change is live — bright, on whichever of the four channels you pressed, so a mute queued on a lane you aren't focused on is as readable as one on the lane you are. The clock only obeys when the pattern wraps to step 1, so a lane coming back always comes back *from* its first step, downbeat included, instead of dropping in halfway through the phrase. The same goes for muting: the lane finishes the bar it's in. With the clock stopped there's no downbeat to wait for, so the mute takes effect immediately.
 
 **An idle lane plays the keyboard.** On the same synth the lane will drive, so a melody can be found on the keys and then recorded into the lane without changing anything. A lane is idle three ways: the clock is stopped, the lane is empty, or the lane is muted. Nothing is sounding, so nothing collides — and you can jam against the other lanes while this one waits to be written. The keys only go quiet once this lane has notes inside the pattern length, isn't muted, and the clock is running: then the lane has the channel. (A key held across that transition gets an All Notes Off, so it can't strand itself on a channel that no longer forwards note-offs.)
 

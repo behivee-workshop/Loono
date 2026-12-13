@@ -583,19 +583,23 @@ void updateLeds(uint32_t now) {
               : chans[c].muted           ? 1
               : !laneEmpty(c)            ? 2
                                          : 3;
+    uint32_t bright = s == 0 ? pixels.Color(24, 8, 0)    // orange — editing
+                    : s == 1 ? pixels.Color(0, 6, 26)    // blue   — muted
+                    : s == 2 ? pixels.Color(26, 0, 0)    // red    — lane has notes
+                             : pixels.Color(12, 0, 24);  // violet — empty lane
     if (c == active) {
-      color = s == 0 ? pixels.Color(24, 8, 0)    // orange — editing
-            : s == 1 ? pixels.Color(0, 6, 26)    // blue   — muted
-            : s == 2 ? pixels.Color(26, 0, 0)    // red    — lane has notes
-                     : pixels.Color(12, 0, 24);  // violet — empty lane
+      color = bright;
     } else {
       color = s == 1 ? pixels.Color(0, 1, 3)
             : s == 2 ? pixels.Color(3, 0, 0)
                      : pixels.Color(1, 0, 3);
     }
     // A mute waiting for the downbeat already shows the colour it's heading
-    // for; blinking it is what says the lane hasn't got there yet.
-    if (blank && chans[c].muted != chans[c].muteLive) color = 0;
+    // for; blinking it is what says the lane hasn't got there yet. The blink
+    // runs bright on every channel — a dim pixel blinking to black is only a
+    // few counts of swing, which you can't see across a desk — and a blinking
+    // LED still can't be mistaken for the active one, which is steady.
+    if (chans[c].muted != chans[c].muteLive) color = blank ? 0 : bright;
     if (color != ledCache[c]) {
       ledCache[c] = color;
       pixels.setPixelColor(c, color);
