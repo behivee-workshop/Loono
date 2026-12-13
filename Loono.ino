@@ -83,7 +83,8 @@ struct Step {
 };
 
 struct Channel {
-  bool sequencer;
+  bool muted;                      // what the button says: the LED follows this
+  bool muteLive;                   // what the clock obeys, synced at step 1
   uint8_t slots;                   // 1/16 slots per step: 4 = 1/4, 2 = 1/8, 1 = 1/16
   Step steps[NUM_STEPS];
   uint8_t soundCount;              // notes currently ringing from this lane
@@ -155,13 +156,20 @@ uint8_t effectiveType(uint8_t c, uint8_t idx) {
 }
 
 // Nothing to collide with if the playing window holds no chords: an empty lane
-// is silent whether the clock runs or not, so the keyboard can have it.
+// is silent whether the clock runs or not, so the keyboard can have it. Only
+// the playing window counts — steps parked past the length are not heard.
 bool laneEmpty(uint8_t c) {
   uint8_t len = slotLen();
   for (uint8_t i = 0; i < len; i++) {
     if (chans[c].steps[i].type == STEP_CHORD) return false;
   }
   return true;
+}
+
+// The keyboard sounds unless the active lane is busy playing over it: muted,
+// stopped or empty, the channel is free and the keys have it.
+bool livePassthrough() {
+  return !playing || chans[active].muteLive || laneEmpty(active);
 }
 
 void stopSounding(uint8_t c) {
@@ -172,30 +180,41 @@ void stopSounding(uint8_t c) {
   chans[c].gateArmed = false;
 }
 
-void setChannelMode(uint8_t c, bool sequencer) {
-  if (chans[c].sequencer == sequencer) return;
-  chans[c].sequencer = sequencer;
-  if (sequencer) {
-    // A key held across this toggle would never get its note off forwarded,
-    // because sequencer channels don't pass live notes. Clear it now.
-    MIDI.sendControlChange(123, 0, c + 1);
-  } else {
-    stopSounding(c);  // nothing left stranded without a lane to end it
-    if (c == active) editing = false;
+// Mute takes effect at the top of the pattern, never mid-bar: a lane coming
+// back always comes back on its first step, which is usually the one carrying
+// the downbeat. So the button sets .muted and the clock syncs .muteLive.
+void applyMutes() {
+  for (uint8_t c = 0; c < NUM_CH; c++) {
+    if (chans[c].muteLive == chans[c].muted) continue;
+    chans[c].muteLive = chans[c].muted;
+    if (chans[c].muteLive) {
+      stopSounding(c);  // nothing left ringing on a lane that just went quiet
+    } else if (c == active) {
+      // The lane takes the channel back, so a key held through the unmute
+      // would never get its note off forwarded. Clear it now.
+      MIDI.sendControlChange(123, 0, c + 1);
+    }
   }
+  displayDirty = true;
+}
+
+void toggleMute(uint8_t c) {
+  chans[c].muted = !chans[c].muted;
+  if (!playing) applyMutes();  // stopped: no downbeat to wait for
   displayDirty = true;
 }
 
 void setActive(uint8_t c) {
   active = c;
   // Clears a note stranded on this channel by the hold-and-switch quirk.
-  // Skipped for sequencer lanes, which may legitimately be sustaining a tie.
-  if (!chans[c].sequencer) MIDI.sendControlChange(123, 0, c + 1);
+  // Skipped for a lane that may legitimately be sustaining a tie.
+  if (chans[c].muteLive) MIDI.sendControlChange(123, 0, c + 1);
   displayDirty = true;
 }
 
 void stopClock() {
   playing = false;
+  applyMutes();  // nothing left to quantize to, so pending mutes land now
   playStep = 0;  // stop, not pause: the next Play starts from step 1
   for (uint8_t c = 0; c < NUM_CH; c++) stopSounding(c);
   displayDirty = true;
@@ -204,7 +223,7 @@ void stopClock() {
 void fireStep() {
   uint8_t nextIdx = (playStep + 1) % slotLen();
   for (uint8_t c = 0; c < NUM_CH; c++) {
-    if (!chans[c].sequencer) continue;
+    if (chans[c].muteLive) continue;
     Step &s = chans[c].steps[playStep];
     uint8_t type = effectiveType(c, playStep);
 
@@ -235,9 +254,9 @@ void fireStep() {
 
 void startClock() {
   playing = true;
-  // A key held across this would never get its note off forwarded, because a
-  // running lane doesn't pass live notes. Same reasoning as setChannelMode.
-  if (chans[active].sequencer && !laneEmpty(active)) MIDI.sendControlChange(123, 0, active + 1);
+  // A key held across this would never get its note off forwarded once the
+  // lane takes the channel back. Same reasoning as applyMutes.
+  if (!livePassthrough()) MIDI.sendControlChange(123, 0, active + 1);
   stepStart = micros();
   fireStep();
   displayDirty = true;
@@ -249,6 +268,7 @@ void advanceClock(uint32_t now) {
   stepStart += su;  // accumulate, so the grid doesn't drift with loop jitter
   if (now - stepStart >= su * 2) stepStart = now;  // resync if we fell behind
   playStep = (playStep + 1) % slotLen();  // shortening lands back in the window here
+  if (playStep == 0) applyMutes();  // the downbeat is where mute changes land
   fireStep();
   displayDirty = true;
 }
@@ -391,11 +411,6 @@ void enterEdit() {
   displayDirty = true;
 }
 
-// The keyboard sounds unless a running lane would be playing over it.
-bool livePassthrough() {
-  return !chans[active].sequencer || !playing || laneEmpty(active);
-}
-
 void noteOn(uint8_t note, uint8_t vel) {
   if (editing) {
     if (!keyHeld[note]) {
@@ -468,23 +483,17 @@ void handleButton(uint8_t i) {
         }
         break;
       case 5:
-        // From standard, Edit is also how a lane gets made: there's nothing to
-        // edit yet, so the channel is flipped to sequencer on the way in.
-        if (editing) {
-          exitEdit();
-        } else {
-          setChannelMode(active, true);
-          enterEdit();
-        }
+        if (editing) exitEdit();
+        else enterEdit();
         break;
       case 6:
-        // Live on a standard channel too — the right column names the setting
-        // in every mode, so it's the lane's resolution set in advance.
+        // Live on a muted lane too — the right column names the setting
+        // whatever the lane is doing, so a resolution can be set in advance.
         cycleResolution();
         break;
       case 7:
-        // Live on a standard channel too: the lane's steps are still stored
-        // there, so this is how you wipe one before flipping back into it.
+        // Live on a muted lane too: the steps are still stored there, so this
+        // is how you wipe one before bringing it back in.
         clearChannel(active);
         toast("Clear");
         break;
@@ -502,11 +511,10 @@ void handleButton(uint8_t i) {
     return;
   }
 
-  if (i == active) {
-    setChannelMode(active, !chans[active].sequencer);
-  } else {
-    setActive(i);
-  }
+  // The channel row is select-or-mute: a different channel takes focus, the
+  // one already in focus toggles its mute.
+  if (i == active) toggleMute(active);
+  else setActive(i);
 }
 
 // Primed from the real wiper so the first reading isn't an eighth of it. The
@@ -564,12 +572,21 @@ void updateLeds() {
   bool changed = false;
   for (uint8_t c = 0; c < NUM_CH; c++) {
     uint32_t color;
+    // Four states, one colour each; brightness says which one is in focus.
+    // Edit (orange) only ever applies to the channel you're on.
+    uint8_t s = (editing && c == active) ? 0
+              : chans[c].muted           ? 1
+              : !laneEmpty(c)            ? 2
+                                         : 3;
     if (c == active) {
-      color = editing                ? pixels.Color(24, 8, 0)   // orange
-            : chans[c].sequencer     ? pixels.Color(12, 0, 24)  // violet
-                                     : pixels.Color(0, 20, 0);  // green
+      color = s == 0 ? pixels.Color(24, 8, 0)    // orange — editing
+            : s == 1 ? pixels.Color(0, 6, 26)    // blue   — muted
+            : s == 2 ? pixels.Color(26, 0, 0)    // red    — lane has notes
+                     : pixels.Color(12, 0, 24);  // violet — empty lane
     } else {
-      color = chans[c].sequencer ? pixels.Color(1, 0, 3) : 0; // dim violet / off
+      color = s == 1 ? pixels.Color(0, 1, 3)
+            : s == 2 ? pixels.Color(3, 0, 0)
+                     : pixels.Color(1, 0, 3);
     }
     if (color != ledCache[c]) {
       ledCache[c] = color;
@@ -626,7 +643,7 @@ void drawCentered3(const char *msg) {
 void drawBigColumn() {
   display.setTextSize(4);
   display.setCursor(0, BIG_Y);
-  if (!editing && !chans[active].sequencer) {
+  if (!editing && chans[active].muted) {
     display.print('C');
     printNum2(active + 1);
   } else if (!editing && !playing) {
@@ -775,7 +792,8 @@ void selftest() {
   clearChannel(0);
 
   // A chord followed by a tie must not schedule a gate cut, or the tie is silent.
-  chans[0].sequencer = true;
+  chans[0].muted = false;
+  chans[0].muteLive = false;
   chans[0].steps[2].type = STEP_CHORD;
   chans[0].steps[2].count = 1;
   chans[0].steps[2].notes[0] = 60;
@@ -883,7 +901,8 @@ void selftest() {
   clearChannel(0);
   editing = false;
   active = 0;
-  chans[0].sequencer = true;
+  chans[0].muted = false;
+  chans[0].muteLive = false;
   playing = true;
   stCheck("empty playing lane passes keys", livePassthrough(), 1);
   chans[0].steps[4].type = STEP_CHORD;
@@ -892,6 +911,31 @@ void selftest() {
   stCheck("playing lane with notes stays silent", livePassthrough(), 0);
   playing = false;
   stCheck("stopped lane passes keys", livePassthrough(), 1);
+
+  // Mute is quantized to the downbeat: the button changes intent at once, the
+  // clock only obeys it when the pattern wraps to step 1.
+  playing = true;
+  toggleMute(0);
+  stCheck("button sets mute intent", chans[0].muted, 1);
+  stCheck("clock still unmuted mid-bar", chans[0].muteLive, 0);
+  playStep = slotLen() - 1;
+  stepStart = micros();
+  advanceClock(micros() + stepUs());
+  stCheck("wrap lands on step 1", playStep, 0);
+  stCheck("mute lands on the downbeat", chans[0].muteLive, 1);
+  stCheck("muted lane passes keys", livePassthrough(), 1);
+  // Step 1 is included on the way back in: the unmute is live before it fires.
+  toggleMute(0);
+  playStep = slotLen() - 1;
+  stepStart = micros();
+  advanceClock(micros() + stepUs());
+  stCheck("unmute lands on the downbeat", chans[0].muteLive, 0);
+  stCheck("unmuted lane holds the keys off", livePassthrough(), 0);
+  // Stopped, there is no downbeat to wait for.
+  playing = false;
+  toggleMute(0);
+  stCheck("stopped mute lands at once", chans[0].muteLive, 1);
+  toggleMute(0);
   clearChannel(0);
   editing = true;
 
@@ -943,7 +987,8 @@ void selftest() {
 
   editing = false;
   clearChannel(0);
-  chans[0].sequencer = false;
+  chans[0].muted = false;
+  chans[0].muteLive = false;
   chans[0].slots = 2;
   editCursor = 0;
   toastMsg = nullptr;
@@ -967,7 +1012,8 @@ void setup() {
   MIDI.turnThruOff();
 
   for (uint8_t c = 0; c < NUM_CH; c++) {
-    chans[c].sequencer = false;  // boot: all standard, ch1 active, clock stopped
+    chans[c].muted = false;      // boot: four empty lanes, ch1 active, stopped
+    chans[c].muteLive = false;
     chans[c].slots = 2;          // every lane starts on eighths
     clearChannel(c);
   }
